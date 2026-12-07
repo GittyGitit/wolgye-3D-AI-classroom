@@ -1,0 +1,2571 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>신나는 AI 교실 3D | 공간 시안 인터랙티브 뷰어</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Google Fonts: Pretendard / Inter / Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #e9eef5;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    /* Glassmorphism Panels */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow: 0 10px 32px -6px rgba(15, 31, 61, 0.14), 0 2px 8px -2px rgba(15, 31, 61, 0.06);
+    }
+    .glass-dark {
+      background: rgba(15, 29, 54, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(99, 149, 255, 0.25);
+      box-shadow: 0 12px 32px rgba(5, 12, 28, 0.35);
+    }
+    /* Custom Scrollbar for Right Drawer */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.65);
+    }
+    /* 3D Floating Hotspot Labels */
+    #labels-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      overflow: hidden;
+    }
+    .hotspot-label {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background-color 0.2s ease;
+      white-space: nowrap;
+    }
+    .hotspot-label:hover {
+      transform: translate(-50%, -106%) scale(1.05);
+      z-index: 30;
+    }
+    .hotspot-pulse {
+      animation: pulseRing 2.2s infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45); }
+      70% { box-shadow: 0 0 0 7px rgba(37, 99, 235, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+    }
+    /* Toggle Switch */
+    .toggle-checkbox:checked {
+      background-color: #1e3a8a;
+    }
+    .toggle-checkbox:checked .toggle-dot {
+      transform: translateX(16px);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Projected Floating Hotspot Labels Layer -->
+  <div id="labels-layer"></div>
+
+  <!-- Top-Left Title & Status Header Card -->
+  <header class="fixed top-3 left-3 sm:top-5 sm:left-5 z-20 max-w-[calc(100vw-24px)] sm:max-w-sm pointer-events-auto">
+    <div class="glass-panel rounded-2xl p-4 sm:p-5 transition-all">
+      <div class="flex items-center gap-2 text-[11px] sm:text-xs font-semibold tracking-tight text-blue-800 mb-1">
+        <span class="inline-block w-2 h-2 rounded-full bg-blue-600"></span>
+        <span>AI 중점학교 · IDÉE DESIGN BUILD 공간 시안</span>
+      </div>
+      <div class="flex items-baseline justify-between gap-2">
+        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+          신나는 AI 교실 <span class="text-blue-700 font-black">3D</span>
+        </h1>
+        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-900 text-white">v2.6</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-1">
+        실측 평면·입면 도면(<span class="font-semibold text-slate-700">17.55 × 9.85m</span>) 기반 인터랙티브 모델
+      </p>
+
+      <!-- Active Mode & Live Hamster Soccer Score Pill -->
+      <div class="mt-3 pt-3 border-t border-slate-200/80 flex flex-wrap items-center gap-1.5">
+        <span id="badge-mode" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 text-xs font-semibold border border-blue-200/70">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+          시안 기본 배치 · 24석
+        </span>
+        <button id="btn-live-score" title="로봇 경기장으로 시점 이동" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">
+          <span class="text-[11px]">⚽</span>
+          <span>햄스터 축구</span>
+          <span class="text-rose-400 font-bold" id="score-red">0</span>
+          <span class="text-slate-400">:</span>
+          <span class="text-sky-400 font-bold" id="score-blue">0</span>
+        </button>
+      </div>
+
+      <p class="mt-2.5 text-[11px] text-slate-500 flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+        </svg>
+        <span>드래그: 회전 · 휠/핀치: 확대·축소 · 이름표 클릭: 상세 보기</span>
+      </p>
+    </div>
+  </header>
+
+  <!-- Selected Facility Detail Card (Bottom-Left / Center-Left Modal Card) -->
+  <section id="detail-card" class="fixed bottom-20 left-3 right-3 sm:right-auto sm:bottom-5 sm:left-5 z-20 sm:w-96 hidden transition-all">
+    <div class="glass-panel rounded-2xl p-4 sm:p-5 border-l-4 border-l-blue-700">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="detail-zone" class="inline-block text-[11px] font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md mb-1">
+            구역 정보
+          </span>
+          <h3 id="detail-title" class="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+            시설명
+          </h3>
+        </div>
+        <button id="btn-close-detail" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer" aria-label="닫기">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <p id="detail-desc" class="text-xs sm:text-[13px] text-slate-600 leading-relaxed mt-2">
+        상세 설명이 표시됩니다.
+      </p>
+      <div id="detail-specs" class="mt-3 pt-2.5 border-t border-slate-200/80 grid grid-cols-2 gap-2 text-[11px]">
+        <!-- Dynamic specs injected via JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- Bottom-Center Floating Camera Quick Controls -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 glass-panel px-2.5 py-1.5 rounded-2xl">
+    <button id="btn-zoom-out" class="p-2 rounded-xl hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition cursor-pointer" title="축소 (-)">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 12H4" />
+      </svg>
+    </button>
+    <button id="btn-zoom-in" class="p-2 rounded-xl hover:bg-slate-100 active:bg-slate-200 text-slate-700 transition cursor-pointer" title="확대 (+)">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4" />
+      </svg>
+    </button>
+    <div class="w-px h-5 bg-slate-200 mx-0.5"></div>
+    <button id="btn-reset-view" class="px-3 py-1.5 rounded-xl hover:bg-slate-100 active:bg-slate-200 text-xs font-semibold text-slate-700 transition cursor-pointer">
+      초기화
+    </button>
+    <button id="btn-focus-soccer" class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer flex items-center gap-1">
+      <span>🤖</span>
+      <span class="hidden sm:inline">햄스터 축구 보기</span>
+      <span class="sm:hidden">로봇축구</span>
+    </button>
+  </div>
+
+  <!-- Mobile Drawer Toggle Button (Right Top on small screens) -->
+  <button id="btn-toggle-sidebar" class="fixed top-3 right-3 sm:top-5 sm:right-5 z-30 glass-panel p-3 rounded-2xl text-slate-800 hover:bg-white transition cursor-pointer flex items-center gap-2 shadow-md">
+    <svg class="w-5 h-5 text-blue-800" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10" />
+    </svg>
+    <span class="text-xs font-bold hidden md:inline">공간 제어판</span>
+  </button>
+
+  <!-- Right-Side Collapsible Control Panel -->
+  <aside id="sidebar-drawer" class="fixed top-16 sm:top-20 right-3 sm:right-5 bottom-20 sm:bottom-5 w-[calc(100vw-24px)] sm:w-80 z-20 glass-panel rounded-2xl flex flex-col overflow-hidden transition-all duration-300">
+    <!-- Panel Header -->
+    <div class="px-4 py-3.5 border-b border-slate-200/80 bg-white/50 flex items-center justify-between">
+      <div>
+        <div class="text-[10px] font-bold tracking-widest text-blue-700 uppercase">EXPLORE THE CLASSROOM</div>
+        <h2 class="text-sm font-extrabold text-slate-900">공간 둘러보기 및 설정</h2>
+      </div>
+      <span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">3구역 분리</span>
+    </div>
+
+    <!-- Scrollable Content -->
+    <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+
+      <!-- Section: Facility Directory -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold text-slate-400 tracking-wider uppercase">주요 시설 바로가기</span>
+          <span class="text-[11px] text-slate-400">클릭 시 이동</span>
+        </div>
+        <div id="facility-list" class="space-y-1.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- 01 / 시점 (Camera Presets) -->
+      <div class="pt-3 border-t border-slate-200/80">
+        <div class="text-[11px] font-extrabold text-slate-500 tracking-wider mb-2.5">01 / 시점</div>
+        <div class="grid grid-cols-2 gap-1.5" id="camera-presets">
+          <button data-preset="overview" class="preset-btn active-preset px-3 py-2 rounded-xl text-xs font-semibold text-left border transition cursor-pointer bg-slate-900 text-white border-slate-900">
+            조감도 (전체)
+          </button>
+          <button data-preset="top" class="preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+            평면도 (2D 뷰)
+          </button>
+          <button data-preset="arena" class="preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+            후면 (로봇 경기장)
+          </button>
+          <button data-preset="front" class="preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+            전면 (86" 전자칠판)
+          </button>
+          <button data-preset="window" class="preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+            창가 수납장
+          </button>
+          <button data-preset="entrance" class="preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+            입구 · 놀이구역
+          </button>
+        </div>
+      </div>
+
+      <!-- 02 / 수업 공간 전환 (Layout Modes) -->
+      <div class="pt-3 border-t border-slate-200/80">
+        <div class="text-[11px] font-extrabold text-slate-500 tracking-wider mb-2.5">02 / 수업 공간 전환</div>
+        <div class="space-y-1.5" id="layout-modes">
+          <button data-mode="default" class="mode-btn w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-left border border-blue-700 bg-blue-50/90 text-blue-950 flex items-center justify-between transition cursor-pointer">
+            <span>시안 기본 배치 (6인 모둠 4조)</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-700 text-white">도면원안</span>
+          </button>
+          <button data-mode="lecture" class="mode-btn w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 flex items-center justify-between transition cursor-pointer">
+            <span>전자칠판 중심 수업</span>
+            <span class="text-[10px] text-slate-400">전면 집중</span>
+          </button>
+          <button data-mode="tournament" class="mode-btn w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 flex items-center justify-between transition cursor-pointer">
+            <span>로봇 축구 토너먼트</span>
+            <span class="text-[10px] text-rose-600 font-bold">LIVE 경기</span>
+          </button>
+          <button data-mode="showcase" class="mode-btn w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 flex items-center justify-between transition cursor-pointer">
+            <span>AI 성과공유회 · 체험전</span>
+            <span class="text-[10px] text-slate-400">중앙 개방</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 03 / 표시 설정 (Display Toggles) -->
+      <div class="pt-3 border-t border-slate-200/80">
+        <div class="text-[11px] font-extrabold text-slate-500 tracking-wider mb-2.5">03 / 표시 설정</div>
+        <div class="space-y-2.5 text-xs font-medium text-slate-700">
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span>시설 이름표 표시</span>
+            <input type="checkbox" id="toggle-labels" checked class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-300 peer-checked:bg-blue-700 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-4 after:h-4 after:rounded-full after:transition-transform peer-checked:after:translate-x-4"></div>
+          </label>
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span>햄스터 로봇 축구 시뮬레이션</span>
+            <input type="checkbox" id="toggle-soccer" checked class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-300 peer-checked:bg-blue-700 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-4 after:h-4 after:rounded-full after:transition-transform peer-checked:after:translate-x-4"></div>
+          </label>
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span>천장 구조물 및 조명</span>
+            <input type="checkbox" id="toggle-ceiling" class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-300 peer-checked:bg-blue-700 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-4 after:h-4 after:rounded-full after:transition-transform peer-checked:after:translate-x-4"></div>
+          </label>
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span>저녁 조명 · LED 라인 강조</span>
+            <input type="checkbox" id="toggle-night" class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-300 peer-checked:bg-blue-700 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-4 after:h-4 after:rounded-full after:transition-transform peer-checked:after:translate-x-4"></div>
+          </label>
+          <label class="flex items-center justify-between cursor-pointer py-0.5">
+            <span>자동 회전</span>
+            <input type="checkbox" id="toggle-autorotate" class="sr-only peer" />
+            <div class="w-9 h-5 bg-slate-300 peer-checked:bg-blue-700 rounded-full relative transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:w-4 after:h-4 after:rounded-full after:transition-transform peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 04 / 공간 정보 (Architectural Specs from PDF) -->
+      <div class="pt-3 border-t border-slate-200/80">
+        <div class="text-[11px] font-extrabold text-slate-500 tracking-wider mb-2.5">04 / 공간 정보 (실측 도면)</div>
+        <div class="bg-slate-50/90 rounded-xl p-3 border border-slate-200/70 space-y-2 text-xs">
+          <div class="flex justify-between">
+            <span class="text-slate-500">전체 면적</span>
+            <span class="font-bold text-slate-900">172.9 m² (약 52.3평)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">도면 실측 치수</span>
+            <span class="font-bold text-slate-900">17,550 × 9,850 mm</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">천장고</span>
+            <span class="font-bold text-slate-900">2,800 mm</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">가변형 좌석</span>
+            <span class="font-bold text-slate-900">24석 (6인 모둠 4조)</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-500">로봇 경기장</span>
+            <span class="font-bold text-blue-800">3,440 × 6,350 mm</span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed pt-1.5 border-t border-slate-200/70">
+            첨부된 <strong class="text-slate-700">AI실 시안(IDÉE DESIGN BUILD)</strong> 평면도·입면도·3D 모델링 자료를 바탕으로 구축한 공간 시뮬레이터입니다.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- Goal Celebration Toast Banner -->
+  <div id="goal-toast" class="fixed top-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-all duration-300 transform scale-90">
+    <div class="glass-dark text-white px-5 py-2.5 rounded-full flex items-center gap-2.5 shadow-xl">
+      <span class="text-lg">🎉</span>
+      <span id="goal-toast-text" class="text-sm font-extrabold tracking-tight">GOAL! 레드 팀 득점!</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 신나는 AI 교실 3D 인터랙티브 공간 뷰어
+     * - 실측 도면 (ai실 시안.pdf / IDÉE DESIGN BUILD) 규격 1:1 반영
+     *   전체 크기: X = 17.55m (좌: 로봇경기장 / 우: 전자칠판)
+     *             Z = 9.85m  (뒤(-Z): 창가면 / 앞(+Z): 체험놀이구역·복도·출입구)
+     *             Y = 2.80m  (천장고)
+     * ============================================================================
+     */
+
+    // 1. 공간 핵심 치수 상수 (단위: meter)
+    const ROOM_W = 17.55;
+    const ROOM_D = 9.85;
+    const ROOM_H = 2.80;
+    const HALF_W = ROOM_W / 2; // 8.775
+    const HALF_D = ROOM_D / 2; // 4.925
+
+    // 구역 경계 좌표
+    const PLAY_STRIP_D = 2.70; // 전면(남측 +Z) 체험 및 놀이 활동구역 깊이
+    const MAIN_ZONE_D = ROOM_D - PLAY_STRIP_D; // 7.15m (북측 -Z)
+    const DIVIDER_Z = HALF_D - PLAY_STRIP_D; // 4.925 - 2.70 = +2.225m (기둥 열 중심선)
+
+    const ARENA_ZONE_W = 3.93; // 좌측(-X) 로봇 경기장 구역 폭
+    const ARENA_END_X = -HALF_W + ARENA_ZONE_W; // -8.775 + 3.93 = -4.845m
+
+    // 2. 시설 데이터 정의 (PDF 도면 및 모델링 사양)
+    const FACILITIES = [
+      {
+        id: 'arena',
+        name: '로봇 경기장 (햄스터 로봇 축구)',
+        shortName: '로봇 경기장',
+        zone: '구역 01 · 후면 로봇 아레나',
+        icon: '🤖',
+        labelPos: new THREE.Vector3(-6.8, 1.35, -1.35),
+        camPos: new THREE.Vector3(-1.2, 4.1, 2.4),
+        camTarget: new THREE.Vector3(-6.7, 0.45, -1.35),
+        desc: '교실 후면 좌측에 조성된 전용 로봇 축구 경기장입니다. 사면을 둘러싼 다크그레이 패딩 쿠션 벤치에 앉아 햄스터 로봇들의 자율주행·AI 축구 경기를 관전할 수 있습니다.',
+        specs: [
+          { label: '경기장 내측 규격', value: '3,440 × 6,350 mm' },
+          { label: '쿠션 벤치 높이', value: '640 mm (계단 진입)' },
+          { label: '출전 로봇', value: '햄스터 로봇 6대 (3:3)' },
+          { label: '천장 설비', value: '빔프로젝터 콘센트 신설' }
+        ]
+      },
+      {
+        id: 'smartboard',
+        name: '86인치 전자칠판 & 전면 붙박이장',
+        shortName: '86" 전자칠판',
+        zone: '구역 02 · 전면 교육 월 (FRONT VIEW-B)',
+        icon: '🖥️',
+        labelPos: new THREE.Vector3(8.35, 2.05, -1.35),
+        camPos: new THREE.Vector3(2.8, 1.85, -1.35),
+        camTarget: new THREE.Vector3(8.65, 1.35, -1.35),
+        desc: '교실 전면(동측)을 가득 채우는 화이트 붙박이 수납가구와 상단 네이비 AI CLASSROOM 사인 보드입니다. 중앙 86인치 전자칠판 양옆으로 슬라이딩 화이트보드 도어와 우측 자석형 게시판이 배치됩니다.',
+        specs: [
+          { label: '메인 디스플레이', value: '86인치 4K 전자칠판' },
+          { label: '부가 칠판/게시판', value: '이동식 화이트보드 + 자석게시판' },
+          { label: '좌측 설비', value: '분전함 및 전동릴 조절스위치' },
+          { label: '수납 구성', value: '상·하부 매립형 붙박이장' }
+        ]
+      },
+      {
+        id: 'desks',
+        name: '6인용 모둠 학습 테이블 (4조 · 24석)',
+        shortName: '6인 모둠 테이블',
+        zone: '구역 02 · 학급 및 활동공간',
+        icon: '🪑',
+        labelPos: new THREE.Vector3(1.5, 1.15, -1.35),
+        camPos: new THREE.Vector3(1.5, 4.6, 3.8),
+        camTarget: new THREE.Vector3(1.5, 0.5, -1.35),
+        desc: '사다리꼴 모듈형 책상 6개를 조합한 육각/꽃잎형 모둠 테이블 4조(총 24석)입니다. 강의식, 모둠 토론, 로봇 코딩 실습 등 수업 형태에 따라 자유롭게 배치를 전환할 수 있습니다.',
+        specs: [
+          { label: '좌석 규모', value: '6인용 × 4조 (총 24석)' },
+          { label: '교사용 책상', value: '1,500 × 700 × 720 mm' },
+          { label: '바닥 마감', value: '기존 마감 철거 후 에폭시/데코' },
+          { label: '천장 전등/설비', value: 'LED 평판등 + 전동 릴콘센트' }
+        ]
+      },
+      {
+        id: 'window_cabinets',
+        name: '창가 낮은 수납장 & AI 키큰 장식장',
+        shortName: '창가 수납·장식장',
+        zone: '구역 02 · 북측 창가면 (FRONT VIEW-A)',
+        icon: '🗄️',
+        labelPos: new THREE.Vector3(0.1, 1.75, -4.45),
+        camPos: new THREE.Vector3(0.1, 2.1, -0.3),
+        camTarget: new THREE.Vector3(0.1, 1.25, -4.75),
+        desc: '북측 창문 하부의 낮은 수납장 6개와 중앙 네이비 기둥 좌우의 상부 유리 도어 키큰 장식장 2개로 구성됩니다. AI 교구, 센서 키트, 햄스터 로봇 충전 스테이션 등을 깔끔하게 보관합니다.',
+        specs: [
+          { label: '낮은 수납장 (6EA)', value: '900 × 300 × 640 mm' },
+          { label: '키큰 수납장 (2EA)', value: '1,100 × 300 × 2,200 mm' },
+          { label: '기둥 디자인', value: '네이비 도장 + AI 회로 그래픽' },
+          { label: '창호 구성', value: '4베이 대형 알루미늄 창호' }
+        ]
+      },
+      {
+        id: 'play_zone',
+        name: '체험 및 놀이 활동구역 & 신발장',
+        shortName: '체험·놀이구역',
+        zone: '구역 03 · 전면 복도측 스트립',
+        icon: '👟',
+        labelPos: new THREE.Vector3(-0.5, 1.05, 3.55),
+        camPos: new THREE.Vector3(4.5, 2.3, 3.6),
+        camTarget: new THREE.Vector3(-1.5, 0.6, 3.55),
+        desc: '신발을 벗고 자유롭게 활동할 수 있는 체험 및 놀이 구역입니다. 출입구 우측에 신발장을 배치하고, 기존 마루 바닥과 복도벽 안전 쿠션을 재사용하여 쾌적한 활동 공간을 확보했습니다.',
+        specs: [
+          { label: '구역 크기', value: '17,550 × 2,700 mm' },
+          { label: '신발장 규격', value: '1,000 × 310 × 1,000 mm' },
+          { label: '기둥 쿠션 (3개소)', value: '380 × 410 mm 안전 쿠션 재사용' },
+          { label: '벽면 마감', value: '복도측 기존 벽쿠션 재사용' }
+        ]
+      },
+      {
+        id: 'entrance',
+        name: '신나는 AI교실 유리 출입구',
+        shortName: 'AI교실 출입구',
+        zone: '구역 03 · 우측 주출입구',
+        icon: '🚪',
+        labelPos: new THREE.Vector3(8.45, 2.35, 3.85),
+        camPos: new THREE.Vector3(4.2, 1.75, 3.65),
+        camTarget: new THREE.Vector3(8.75, 1.45, 3.85),
+        desc: '기존 방화문을 철거하고 개방감 있는 양개형 강화유리 도어와 T5 간접조명이 적용된 "신나는 AI교실" 네이비 사인월로 교체한 주출입구입니다.',
+        specs: [
+          { label: '출입구 폭/높이', value: '2,150 × 2,200 mm (전체 2,790)' },
+          { label: '도어 사양', value: '양개형 강화유리 도어 + 스텐 핸들' },
+          { label: '상단 사인물', value: '신나는 AI교실 입체문자 + T5조명' },
+          { label: '벽면 그래픽', value: '딥네이비 AI 로봇 회로 아트월' }
+        ]
+      },
+      {
+        id: 'wall_art',
+        name: '후면 AI 회로 벽화 & 소화전 쇼케이스',
+        shortName: 'AI 벽화·쇼케이스',
+        zone: '구역 01 · 서측 후면벽 (FRONT VIEW-D)',
+        icon: '✨',
+        labelPos: new THREE.Vector3(-8.45, 1.95, -1.6),
+        camPos: new THREE.Vector3(-3.6, 1.85, -1.5),
+        camTarget: new THREE.Vector3(-8.7, 1.45, -1.6),
+        desc: '이동이 불가한 기존 소화전을 공간 디자인 요소로 자연스럽게 통합하고, 원통형 아크릴 로봇 쇼케이스와 LED 라인 조명, AI 회로 그래픽 월(LEARN. BUILD. THINK.)을 연출했습니다.',
+        specs: [
+          { label: '벽면 전체 폭', value: '9,850 mm (높이 2,800 mm)' },
+          { label: '소화전 처리', value: '기존 매립 소화전 존치 및 조화 연출' },
+          { label: '전시 쇼케이스', value: '휴머노이드·드론·로봇팔 아크릴관' },
+          { label: '조명 연출', value: '매립형 화이트 LED 라인 그래픽' }
+        ]
+      }
+    ];
+
+    // 3. Three.js 전역 변수
+    let scene, camera, renderer, controls;
+    let sunLight, ambientLight, hemiLight, arenaSpotLight;
+    let ceilingGroup, deskClustersGroup;
+    let labelElements = {};
+    let interactiveObjects = [];
+    let circuitGlowMaterials = [];
+
+    // 카메라 부드러운 이동 애니메이션 상태
+    let camAnim = {
+      active: false,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startTarget: new THREE.Vector3(),
+      endTarget: new THREE.Vector3(),
+      progress: 0,
+      duration: 0.9
+    };
+
+    // 책상 레이아웃 전환 애니메이션 상태
+    let deskTargets = [];
+    let currentLayoutMode = 'default';
+
+    // 햄스터 로봇 축구 시뮬레이션 상태
+    let soccerActive = true;
+    let soccerSpeedMultiplier = 1.0;
+    let robots = [];
+    let soccerBall = null;
+    let ballVel = new THREE.Vector3(0.8, 0, 1.1);
+    let scoreRed = 0;
+    let scoreBlue = 0;
+    let goalCooldown = 0;
+
+    // 경기장 내측 좌표 범위 (중심 X = -6.81, Z = -1.35)
+    const FIELD_CENTER_X = -6.81;
+    const FIELD_CENTER_Z = -1.35;
+    const FIELD_W = 2.85; // 내측 주행 가능 폭
+    const FIELD_L = 5.65; // 내측 주행 가능 길이
+    const FIELD_FLOOR_Y = 0.16; // 단상 높이
+
+    // 표시 설정 상태
+    let showLabels = true;
+    let isNightMode = false;
+
+    // 4. 절차적 캔버스 텍스처 생성 유틸리티
+    function createCanvasTexture(width, height, drawFn, repeatX = 1, repeatY = 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      drawFn(ctx, width, height);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      if (repeatX > 1 || repeatY > 1) {
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeatX, repeatY);
+      }
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    // 텍스처 1: 체험 및 놀이 활동구역 마루 바닥 (PDF: 기존 마루 존치)
+    function getWoodFloorTexture() {
+      return createCanvasTexture(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#d6b48a';
+        ctx.fillRect(0, 0, w, h);
+        const rows = 8;
+        const cols = 4;
+        const rh = h / rows;
+        const cw = w / cols;
+        for (let r = 0; r < rows; r++) {
+          const offset = (r % 2) * (cw * 0.5);
+          for (let c = -1; c <= cols; c++) {
+            const shade = ((r * 7 + c * 13) % 5) * 4 - 8;
+            ctx.fillStyle = `rgb(${214 + shade}, ${178 + shade}, ${134 + shade})`;
+            ctx.fillRect(c * cw + offset + 1, r * rh + 1, cw - 2, rh - 2);
+            // 미세 나뭇결
+            ctx.strokeStyle = 'rgba(130, 92, 54, 0.12)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(c * cw + offset + 4, r * rh + rh * 0.35);
+            ctx.lineTo(c * cw + offset + cw - 4, r * rh + rh * 0.45);
+            ctx.stroke();
+          }
+        }
+      }, 6, 1.5);
+    }
+
+    // 텍스처 2: 메인 학습구역 에폭시/데코타일 바닥 (PDF: 기존 마감 철거 후 에폭시/데코)
+    function getEpoxyFloorTexture() {
+      return createCanvasTexture(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#dde2e8';
+        ctx.fillRect(0, 0, w, h);
+        // 은은한 스톤/에폭시 질감 점묘
+        for (let i = 0; i < 1600; i++) {
+          const x = (i * 73) % w;
+          const y = (i * 137) % h;
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(148,163,184,0.16)';
+          ctx.fillRect(x, y, 3, 3);
+        }
+        // 타일 줄눈
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, w - 2, h - 2);
+        ctx.beginPath();
+        ctx.moveTo(w / 2, 0);
+        ctx.lineTo(w / 2, h);
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+      }, 6, 4);
+    }
+
+    // 텍스처 3: 로봇 축구 경기장 바닥 (축구장 라인 + AI ARENA 마킹)
+    function getSoccerFieldTexture() {
+      return createCanvasTexture(512, 1024, (ctx, w, h) => {
+        // 밝고 모던한 쿨그레이-민트 경기장 바닥
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, '#cfd8e3');
+        grad.addColorStop(0.5, '#dbe3ec');
+        grad.addColorStop(1, '#cfd8e3');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // 잔디/트랙 스트라이프 효과
+        for (let i = 0; i < 10; i++) {
+          if (i % 2 === 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.fillRect(0, (h / 10) * i, w, h / 10);
+          }
+        }
+
+        // 외곽선 및 하프라인 (화이트 + 네이비 포인트)
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 10;
+        const pad = 34;
+        ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+
+        // 하프라인
+        ctx.beginPath();
+        ctx.moveTo(pad, h / 2);
+        ctx.lineTo(w - pad, h / 2);
+        ctx.stroke();
+
+        // 센터 서클
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, 85, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e3a8a';
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2, 12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 상/하 페널티 박스
+        const boxW = 220;
+        const boxH = 125;
+        ctx.strokeRect((w - boxW) / 2, pad, boxW, boxH);
+        ctx.strokeRect((w - boxW) / 2, h - pad - boxH, boxW, boxH);
+
+        // 중앙 워터마크 텍스트
+        ctx.save();
+        ctx.translate(w / 2, h / 2 - 135);
+        ctx.fillStyle = 'rgba(30, 58, 138, 0.22)';
+        ctx.font = '800 32px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('AI ROBOT SOCCER ARENA', 0, 0);
+        ctx.restore();
+      });
+    }
+
+    // 텍스처 4: 전면 상단 배너 ("AI CLASSROOM | LEARN · EXPLORE · INNOVATE" - Page 13)
+    function getFrontBannerTexture() {
+      return createCanvasTexture(1024, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#14274e';
+        ctx.fillRect(0, 0, w, h);
+
+        // 좌측 회로 패턴
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.45)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const y = 26 + i * 15;
+          ctx.beginPath();
+          ctx.moveTo(20, y);
+          ctx.lineTo(140 + i * 18, y);
+          ctx.lineTo(160 + i * 18, y + (i % 2 === 0 ? 10 : -10));
+          ctx.lineTo(250, y + (i % 2 === 0 ? 10 : -10));
+          ctx.stroke();
+          ctx.fillStyle = '#60a5fa';
+          ctx.beginPath();
+          ctx.arc(250, y + (i % 2 === 0 ? 10 : -10), 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 중앙 AI 칩 아이콘 + 타이틀
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(320, 38, 52, 52);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 24px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('AI', 346, 65);
+
+        ctx.font = '800 38px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('AI CLASSROOM', 392, 65);
+
+        // 우측 슬로건
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '600 18px Inter, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('LEARN  ·  EXPLORE  ·  INNOVATE', w - 45, 65);
+      });
+    }
+
+    // 텍스처 5: 86인치 전자칠판 화면 UI (햄스터 로봇 AI 코딩 & 경기 중계 화면)
+    function getSmartboardScreenTexture() {
+      return createCanvasTexture(1024, 576, (ctx, w, h) => {
+        // 다크 네이비 교육용 OS 배경
+        const bg = ctx.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, '#0b1730');
+        bg.addColorStop(1, '#162b54');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // 상단 바
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(0, 0, w, 54);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(34, 27, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 20px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('신나는 AI 교실 — 햄스터 로봇 자율주행 & AI 비전 실습', 56, 34);
+
+        // 좌측 블록 코딩 카드
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+        ctx.fillRect(36, 82, 450, 440);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(36, 82, 450, 440);
+
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '700 18px "Noto Sans KR", sans-serif';
+        ctx.fillText('▶ AI 로봇 축구 알고리즘 (Python / 엔트리)', 58, 118);
+
+        const blocks = [
+          { color: '#2563eb', text: '1. 카메라로 축구공(주황색) 좌표 탐지' },
+          { color: '#0d9488', text: '2. 공과의 거리 및 각도 계산 (PID 제어)' },
+          { color: '#7c3aed', text: '3. 상대 골대 방향 조향 후 드리블 전진' },
+          { color: '#e11d48', text: '4. 슈팅 존 진입 시 최대 출력 킥 실행!' }
+        ];
+        blocks.forEach((b, idx) => {
+          const y = 148 + idx * 82;
+          ctx.fillStyle = b.color;
+          ctx.fillRect(58, y, 406, 62);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '600 17px "Noto Sans KR", sans-serif';
+          ctx.fillText(b.text, 76, y + 37);
+        });
+
+        // 우측 실시간 경기장 미니맵 시각화
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.fillRect(516, 82, 472, 440);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeRect(516, 82, 472, 440);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 18px "Noto Sans KR", sans-serif';
+        ctx.fillText('LIVE ARENA TELEMETRY · 3 vs 3 MATCH', 540, 118);
+
+        // 미니 필드
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.strokeRect(555, 145, 394, 340);
+        ctx.beginPath();
+        ctx.moveTo(752, 145);
+        ctx.lineTo(752, 485);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(752, 315, 52, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 로봇 마커들
+        const dots = [
+          { x: 630, y: 240, c: '#f43f5e' },
+          { x: 670, y: 360, c: '#f43f5e' },
+          { x: 720, y: 300, c: '#f43f5e' },
+          { x: 810, y: 250, c: '#38bdf8' },
+          { x: 860, y: 370, c: '#38bdf8' },
+          { x: 785, y: 325, c: '#38bdf8' }
+        ];
+        dots.forEach(d => {
+          ctx.fillStyle = d.c;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, 12, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(752, 315, 9, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // 텍스처 6: 후면 로봇 경기장 벽면 사인물 (PDF Page 9~11: AI 칩 + 뇌 네트워크 + LEARN. BUILD. THINK.)
+    function getRearWallGraphicTexture() {
+      return createCanvasTexture(1400, 440, (ctx, w, h) => {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, w, h);
+
+        // 좌측 AI 칩 일러스트
+        ctx.strokeStyle = '#1e40af';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(180, 95, 110, 110);
+        ctx.fillStyle = '#1e3a8a';
+        ctx.font = '800 44px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('AI', 235, 152);
+
+        // 칩 핀 & 회로선
+        for (let i = 0; i < 5; i++) {
+          const offset = 112 + i * 19;
+          // 좌우 핀
+          ctx.beginPath();
+          ctx.moveTo(150, offset);
+          ctx.lineTo(180, offset);
+          ctx.moveTo(290, offset);
+          ctx.lineTo(320, offset);
+          ctx.stroke();
+        }
+        // 좌측 회로 연장선
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(150, 131);
+        ctx.lineTo(60, 131);
+        ctx.moveTo(150, 169);
+        ctx.lineTo(90, 169);
+        ctx.lineTo(70, 190);
+        ctx.lineTo(30, 190);
+        ctx.stroke();
+
+        // 텍스트 슬로건
+        ctx.fillStyle = '#1e3a8a';
+        ctx.font = '800 26px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('LEARN. BUILD. THINK.', 120, 275);
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 18px Inter, sans-serif';
+        ctx.fillText('The Future is Intelligent.', 120, 308);
+
+        // 중앙 네트워크 노드 그래프
+        const nodes = [
+          [480, 140], [560, 90], [630, 175], [530, 230], [680, 110],
+          [740, 210], [610, 280], [450, 260]
+        ];
+        ctx.strokeStyle = 'rgba(37, 99, 235, 0.35)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const dx = nodes[i][0] - nodes[j][0];
+            const dy = nodes[i][1] - nodes[j][1];
+            if (Math.hypot(dx, dy) < 155) {
+              ctx.beginPath();
+              ctx.moveTo(nodes[i][0], nodes[i][1]);
+              ctx.lineTo(nodes[j][0], nodes[j][1]);
+              ctx.stroke();
+            }
+          }
+        }
+        nodes.forEach(([nx, ny], idx) => {
+          ctx.fillStyle = idx % 2 === 0 ? '#2563eb' : '#60a5fa';
+          ctx.beginPath();
+          ctx.arc(nx, ny, idx % 3 === 0 ? 9 : 6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 우측 AI 브레인 실루엣 + 데이터 아이콘
+        ctx.strokeStyle = '#1d4ed8';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(960, 185, 82, 0.75 * Math.PI, 2.25 * Math.PI);
+        ctx.stroke();
+
+        // 브레인 내부 신경망 점
+        const brainNodes = [
+          [935, 160], [975, 150], [995, 185], [955, 205], [925, 195], [970, 220]
+        ];
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 1.8;
+        brainNodes.forEach((a, i) => {
+          brainNodes.forEach((b, j) => {
+            if (i < j) {
+              ctx.beginPath();
+              ctx.moveTo(a[0], a[1]);
+              ctx.lineTo(b[0], b[1]);
+              ctx.stroke();
+            }
+          });
+          ctx.fillStyle = '#1e40af';
+          ctx.beginPath();
+          ctx.arc(a[0], a[1], 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 우측 데이터 바 차트 & 지구본 아이콘
+        ctx.fillStyle = '#2563eb';
+        ctx.fillRect(1140, 210, 14, 35);
+        ctx.fillRect(1162, 190, 14, 55);
+        ctx.fillRect(1184, 170, 14, 75);
+        ctx.fillRect(1206, 198, 14, 47);
+
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(1120, 95);
+        ctx.lineTo(1350, 95);
+        ctx.moveTo(1160, 118);
+        ctx.lineTo(1350, 118);
+        ctx.stroke();
+      });
+    }
+
+    // 텍스처 7: 기둥 AI 회로 사인물 (PDF Page 12)
+    function getColumnSignTexture() {
+      return createCanvasTexture(256, 768, (ctx, w, h) => {
+        ctx.fillStyle = '#172a4e';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = 'rgba(147, 197, 253, 0.55)';
+        ctx.lineWidth = 2.5;
+        // 상단에서 내려오는 회로선
+        for (let i = 0; i < 5; i++) {
+          const x = 88 + i * 20;
+          ctx.beginPath();
+          ctx.moveTo(x, 120 + (i % 2) * 30);
+          ctx.lineTo(x, 320);
+          ctx.stroke();
+          // 하단으로 내려가는 회로선
+          ctx.beginPath();
+          ctx.moveTo(x, 448);
+          ctx.lineTo(x, 630 - (i % 2) * 35);
+          ctx.stroke();
+        }
+
+        // 중앙 AI 칩 사각형
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(72, 328, 112, 112);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 46px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('AI', 128, 386);
+      });
+    }
+
+    // 텍스처 8: 출입구 상단 간판 ("신나는 AI교실" - PDF Page 6) & 우측 네이비 로봇 아트월
+    function getEntranceHeaderTexture() {
+      return createCanvasTexture(512, 160, (ctx, w, h) => {
+        ctx.fillStyle = '#132547';
+        ctx.fillRect(0, 0, w, h);
+        // 하단 T5 조명 빛번짐 효과
+        const glow = ctx.createLinearGradient(0, h - 25, 0, h);
+        glow.addColorStop(0, 'rgba(255, 248, 220, 0)');
+        glow.addColorStop(1, 'rgba(255, 248, 220, 0.85)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(10, h - 25, w - 20, 25);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 46px "Noto Sans KR", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('신나는 AI교실', w / 2, h / 2 - 4);
+      });
+    }
+
+    function getEntranceSideWallTexture() {
+      return createCanvasTexture(512, 640, (ctx, w, h) => {
+        ctx.fillStyle = '#142649';
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 38px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('AI', 44, 95);
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '600 18px Inter, sans-serif';
+        ctx.fillText('ARTIFICIAL', 44, 125);
+        ctx.fillText('INTELLIGENCE', 44, 148);
+
+        // 귀여운 로봇 페이스 원형 그래픽
+        ctx.strokeStyle = '#60a5fa';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(345, 220, 82, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillRect(305, 195, 80, 52);
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(327, 218, 7, 0, Math.PI * 2);
+        ctx.arc(363, 218, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 회로 곡선 연결
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.5)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(44, 480 + i * 20);
+          ctx.lineTo(180 + i * 15, 480 + i * 20);
+          ctx.lineTo(280, 290 + i * 10);
+          ctx.stroke();
+        }
+      });
+    }
+
+    // 5. Three.js 씬 초기화 및 전체 건축물/가구 생성
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#dfe6ef');
+      scene.fog = new THREE.FogExp2('#dfe6ef', 0.012);
+
+      camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(11.8, 10.6, 12.8);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.485;
+      controls.minDistance = 2.0;
+      controls.maxDistance = 28.0;
+      controls.target.set(0, 0.7, 0);
+
+      // 사용자가 직접 조작하면 카메라 트위닝 즉시 중단
+      controls.addEventListener('start', () => {
+        camAnim.active = false;
+      });
+
+      setupLights();
+      buildArchitecture();
+      buildRobotArenaAndSoccer();
+      buildFrontTeachingWall();
+      buildWindowWallCabinets();
+      buildLearningZoneFurniture();
+      buildPlayZoneAndEntrance();
+      buildCeilingAndAC();
+      buildUI();
+
+      window.addEventListener('resize', onWindowResize);
+      renderer.domElement.addEventListener('pointerdown', onCanvasClick);
+    }
+
+    // 조명 설정
+    function setupLights() {
+      hemiLight = new THREE.HemisphereLight('#ffffff', '#cbd5e1', 0.78);
+      hemiLight.position.set(0, 8, 0);
+      scene.add(hemiLight);
+
+      ambientLight = new THREE.AmbientLight('#f8fafc', 0.35);
+      scene.add(ambientLight);
+
+      // 북측 창문에서 들어오는 자연광
+      sunLight = new THREE.DirectionalLight('#fffdf8', 0.95);
+      sunLight.position.set(-4, 11, -9);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.width = 2048;
+      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.camera.near = 1;
+      sunLight.shadow.camera.far = 32;
+      const d = 12;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      // 로봇 경기장 상부 핀 스포트라이트
+      arenaSpotLight = new THREE.PointLight('#60a5fa', 0.45, 9);
+      arenaSpotLight.position.set(FIELD_CENTER_X, 2.45, FIELD_CENTER_Z);
+      scene.add(arenaSpotLight);
+    }
+
+    // 6. 건축 뼈대 (바닥 3구역, 외벽, 창문, 기둥 3개소)
+    function buildArchitecture() {
+      const archGroup = new THREE.Group();
+      scene.add(archGroup);
+
+      // 외곽 슬래브 베이스
+      const baseSlab = new THREE.Mesh(
+        new THREE.BoxGeometry(ROOM_W + 0.5, 0.24, ROOM_D + 0.5),
+        new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.8 })
+      );
+      baseSlab.position.set(0, -0.13, 0);
+      baseSlab.receiveShadow = true;
+      archGroup.add(baseSlab);
+
+      // 구역 A: 학습 및 활동공간 바닥 (에폭시/데코타일)
+      const epoxyFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(ROOM_W - ARENA_ZONE_W, MAIN_ZONE_D),
+        new THREE.MeshStandardMaterial({
+          map: getEpoxyFloorTexture(),
+          roughness: 0.55,
+          metalness: 0.05
+        })
+      );
+      epoxyFloor.rotation.x = -Math.PI / 2;
+      epoxyFloor.position.set(ARENA_ZONE_W / 2, 0.002, -PLAY_STRIP_D / 2);
+      epoxyFloor.receiveShadow = true;
+      archGroup.add(epoxyFloor);
+
+      // 구역 B: 체험 및 놀이 활동구역 바닥 (기존 마루 존치 - PDF Page 1~2)
+      const woodFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(ROOM_W, PLAY_STRIP_D),
+        new THREE.MeshStandardMaterial({
+          map: getWoodFloorTexture(),
+          roughness: 0.62,
+          metalness: 0.04
+        })
+      );
+      woodFloor.rotation.x = -Math.PI / 2;
+      woodFloor.position.set(0, 0.004, DIVIDER_Z + PLAY_STRIP_D / 2);
+      woodFloor.receiveShadow = true;
+      archGroup.add(woodFloor);
+
+      // 마루/에폭시 경계선 재료분리대
+      const dividerStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(ROOM_W, 0.012, 0.05),
+        new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.5, roughness: 0.3 })
+      );
+      dividerStrip.position.set(0, 0.006, DIVIDER_Z);
+      archGroup.add(dividerStrip);
+
+      // 공통 벽 재질
+      const wallWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.82 });
+      const navyAccentMat = new THREE.MeshStandardMaterial({ color: '#172a4e', roughness: 0.55 });
+      const windowGlassMat = new THREE.MeshPhysicalMaterial({
+        color: '#dbeafe',
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.1,
+        metalness: 0.1
+      });
+      const windowFrameMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.4, roughness: 0.4 });
+
+      // (1) 서측 후면벽 (X = -8.775, 로봇 경기장 뒤벽)
+      const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, ROOM_H, ROOM_D), wallWhiteMat);
+      westWall.position.set(-HALF_W - 0.09, ROOM_H / 2, 0);
+      westWall.receiveShadow = true;
+      westWall.castShadow = true;
+      archGroup.add(westWall);
+
+      // (2) 동측 전면벽 (X = +8.775, 전자칠판 & 주출입구 벽)
+      const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, ROOM_H, MAIN_ZONE_D), wallWhiteMat);
+      eastWall.position.set(HALF_W + 0.09, ROOM_H / 2, -PLAY_STRIP_D / 2);
+      eastWall.receiveShadow = true;
+      archGroup.add(eastWall);
+
+      // (3) 북측 창가벽 (Z = -4.925, 4베이 구조 기둥 + 창문)
+      // 도면 치수(Page 4): 3900 | 700(기둥) | 3870 | 790(중앙기둥) | 3640 | 700(기둥) | 3920
+      const bayWidths = [3.90, 3.87, 3.64, 3.92];
+      const colWidths = [0.70, 0.79, 0.70];
+      const colSignTex = getColumnSignTexture();
+
+      let curX = -HALF_W;
+      for (let i = 0; i < 4; i++) {
+        const bw = bayWidths[i];
+        const bayCenterX = curX + bw / 2;
+
+        // 하부 허리벽 (높이 0.85m)
+        const lowerWall = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.85, 0.18), wallWhiteMat);
+        lowerWall.position.set(bayCenterX, 0.425, -HALF_D - 0.09);
+        lowerWall.receiveShadow = true;
+        archGroup.add(lowerWall);
+
+        // 상부 인방벽 (2.50m ~ 2.80m)
+        const upperWall = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.30, 0.18), wallWhiteMat);
+        upperWall.position.set(bayCenterX, 2.65, -HALF_D - 0.09);
+        archGroup.add(upperWall);
+
+        // 대형 창문 (폭 2.74m, 높이 1.65m)
+        const winW = 2.74;
+        const winH = 1.65;
+        const sideFillerW = (bw - winW) / 2;
+
+        const leftFiller = new THREE.Mesh(new THREE.BoxGeometry(sideFillerW, winH, 0.18), wallWhiteMat);
+        leftFiller.position.set(curX + sideFillerW / 2, 0.85 + winH / 2, -HALF_D - 0.09);
+        archGroup.add(leftFiller);
+
+        const rightFiller = new THREE.Mesh(new THREE.BoxGeometry(sideFillerW, winH, 0.18), wallWhiteMat);
+        rightFiller.position.set(curX + bw - sideFillerW / 2, 0.85 + winH / 2, -HALF_D - 0.09);
+        archGroup.add(rightFiller);
+
+        // 유리 + 창틀
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.03), windowGlassMat);
+        glass.position.set(bayCenterX, 0.85 + winH / 2, -HALF_D - 0.06);
+        archGroup.add(glass);
+
+        const mullionH = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.05, 0.07), windowFrameMat);
+        mullionH.position.set(bayCenterX, 0.85 + winH * 0.55, -HALF_D - 0.06);
+        archGroup.add(mullionH);
+
+        const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.05, winH, 0.07), windowFrameMat);
+        mullionV.position.set(bayCenterX, 0.85 + winH / 2, -HALF_D - 0.06);
+        archGroup.add(mullionV);
+
+        curX += bw;
+
+        // 기둥 배치 (3개)
+        if (i < 3) {
+          const cw = colWidths[i];
+          const colMesh = new THREE.Mesh(new THREE.BoxGeometry(cw, ROOM_H, 0.36), navyAccentMat);
+          colMesh.position.set(curX + cw / 2, ROOM_H / 2, -HALF_D + 0.04);
+          colMesh.castShadow = true;
+          colMesh.receiveShadow = true;
+          archGroup.add(colMesh);
+
+          // 중앙 기둥(i===1) 정면에 AI 회로 사인물 부착 (PDF Page 12)
+          if (i === 1) {
+            const signPlane = new THREE.Mesh(
+              new THREE.PlaneGeometry(cw - 0.06, 2.35),
+              new THREE.MeshStandardMaterial({ map: colSignTex, roughness: 0.4 })
+            );
+            signPlane.position.set(curX + cw / 2, 1.4, -HALF_D + 0.222);
+            archGroup.add(signPlane);
+          }
+          curX += cw;
+        }
+      }
+
+      // (4) 남측 복도벽 (Z = +4.925, 낮은 시야 방해 방지용 반투명/절개 입면 스타일 + 하부 벽쿠션)
+      const southLowerWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 1.14, 0.16), wallWhiteMat);
+      southLowerWall.position.set(0, 0.57, HALF_D + 0.08);
+      southLowerWall.receiveShadow = true;
+      archGroup.add(southLowerWall);
+
+      // 기존 벽쿠션 재사용 (PDF Page 5: FRONT VIEW-C 네이비 패딩 쿠션)
+      const wallCushion = new THREE.Mesh(
+        new THREE.BoxGeometry(12.2, 0.96, 0.06),
+        new THREE.MeshStandardMaterial({ color: '#1e3a6e', roughness: 0.85 })
+      );
+      wallCushion.position.set(-1.6, 0.54, HALF_D - 0.02);
+      archGroup.add(wallCushion);
+
+      // (5) 실내 독립 기둥 3개소 + 네이비 기둥 쿠션 (PDF Page 1~2: Z = +2.225 선상)
+      const innerColX = [-4.65, -0.53, 3.61];
+      innerColX.forEach(cx => {
+        // 상부 화이트 기둥
+        const colTop = new THREE.Mesh(
+          new THREE.BoxGeometry(0.38, ROOM_H, 0.41),
+          wallWhiteMat
+        );
+        colTop.position.set(cx, ROOM_H / 2, DIVIDER_Z);
+        colTop.castShadow = true;
+        colTop.receiveShadow = true;
+        archGroup.add(colTop);
+
+        // 하부 네이비 안전 쿠션 (높이 1.15m)
+        const colPad = new THREE.Mesh(
+          new THREE.BoxGeometry(0.43, 1.15, 0.46),
+          new THREE.MeshStandardMaterial({ color: '#3b5984', roughness: 0.75 })
+        );
+        colPad.position.set(cx, 0.575, DIVIDER_Z);
+        colPad.castShadow = true;
+        archGroup.add(colPad);
+      });
+    }
+
+    // 7. 로봇 경기장 & 햄스터 로봇 축구 시뮬레이션 + 후면벽 쇼케이스 (PDF Pages 7~11)
+    function buildRobotArenaAndSoccer() {
+      const arenaGroup = new THREE.Group();
+      scene.add(arenaGroup);
+
+      // 경기장 바닥 베이스 단상 (3.44m × 6.35m)
+      const platform = new THREE.Mesh(
+        new THREE.BoxGeometry(3.44, FIELD_FLOOR_Y, 6.35),
+        new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.6 })
+      );
+      platform.position.set(FIELD_CENTER_X, FIELD_FLOOR_Y / 2, FIELD_CENTER_Z);
+      platform.receiveShadow = true;
+      arenaGroup.add(platform);
+
+      // 축구장 경기 매트 (3.10m × 5.95m)
+      const fieldMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.04, 5.88),
+        new THREE.MeshStandardMaterial({
+          map: getSoccerFieldTexture(),
+          roughness: 0.45,
+          metalness: 0.05
+        })
+      );
+      fieldMesh.rotation.x = -Math.PI / 2;
+      fieldMesh.position.set(FIELD_CENTER_X, FIELD_FLOOR_Y + 0.003, FIELD_CENTER_Z);
+      fieldMesh.receiveShadow = true;
+      fieldMesh.userData = { facilityId: 'arena' };
+      interactiveObjects.push(fieldMesh);
+      arenaGroup.add(fieldMesh);
+
+      // U자형 둘레 쿠션 벤치 (높이 0.64m, 상단 다크그레이 패딩 쿠션 - PDF Page 5, 9)
+      const benchWhiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.7 });
+      const cushionMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.85 });
+
+      function createBenchSegment(w, d, x, z) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, 0.54, d), benchWhiteMat);
+        body.position.y = 0.27;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, 0.10, d + 0.03), cushionMat);
+        pad.position.y = 0.59;
+        pad.castShadow = true;
+        pad.receiveShadow = true;
+        g.add(pad);
+
+        g.position.set(x, 0, z);
+        g.traverse(child => {
+          if (child.isMesh) {
+            child.userData = { facilityId: 'arena' };
+            interactiveObjects.push(child);
+          }
+        });
+        arenaGroup.add(g);
+      }
+
+      // 동측 벤치 (학습공간과 경기장 경계, X = -4.95, 진입 계단 공간 제외)
+      createBenchSegment(0.42, 5.15, -4.95, -1.95);
+      // 북측 벤치 (창가 앞, Z = -4.55)
+      createBenchSegment(3.65, 0.42, -6.85, -4.55);
+      // 남측 벤치 (놀이구역 경계, Z = +1.85)
+      createBenchSegment(3.15, 0.42, -7.10, 1.85);
+      // 서측 벤치 (후면벽 앞, X = -8.52)
+      createBenchSegment(0.36, 6.20, -8.52, -1.35);
+
+      // 전면 좌측 진입 계단 (2단 스텝, PDF Page 9)
+      const stepMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.7 });
+      const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.08, 0.95), stepMat);
+      step1.position.set(-4.95, 0.04, 1.15);
+      arenaGroup.add(step1);
+      const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.16, 0.65), stepMat);
+      step2.position.set(-5.25, 0.08, 1.15);
+      arenaGroup.add(step2);
+
+      // 미니 축구 골대 2개 (북측 Blue 골대 / 남측 Red 골대)
+      function createSoccerGoal(zPos, rotY, accentColor) {
+        const goalGroup = new THREE.Group();
+        const postMat = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.5, roughness: 0.25 });
+        const netMat = new THREE.MeshBasicMaterial({
+          color: accentColor,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.45
+        });
+
+        const gw = 1.05;
+        const gh = 0.42;
+        const gd = 0.36;
+
+        // 좌/우 포스트 및 크로스바
+        const leftPost = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, gh, 12), postMat);
+        leftPost.position.set(-gw / 2, gh / 2, 0);
+        const rightPost = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, gh, 12), postMat);
+        rightPost.position.set(gw / 2, gh / 2, 0);
+        const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, gw + 0.04, 12), postMat);
+        topBar.rotation.z = Math.PI / 2;
+        topBar.position.set(0, gh, 0);
+
+        // 골망 박스
+        const net = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), netMat);
+        net.position.set(0, gh / 2, -gd / 2);
+
+        goalGroup.add(leftPost, rightPost, topBar, net);
+        goalGroup.position.set(FIELD_CENTER_X, FIELD_FLOOR_Y, zPos);
+        goalGroup.rotation.y = rotY;
+        arenaGroup.add(goalGroup);
+      }
+
+      createSoccerGoal(FIELD_CENTER_Z - 2.68, 0, '#38bdf8'); // 북측 골대 (블루팀 수비)
+      createSoccerGoal(FIELD_CENTER_Z + 2.68, Math.PI, '#fb7185'); // 남측 골대 (레드팀 수비)
+
+      // 축구공 생성
+      const ballGeo = new THREE.SphereGeometry(0.095, 20, 20);
+      const ballMat = new THREE.MeshStandardMaterial({
+        color: '#f97316',
+        emissive: '#ea580c',
+        emissiveIntensity: 0.2,
+        roughness: 0.35
+      });
+      soccerBall = new THREE.Mesh(ballGeo, ballMat);
+      soccerBall.position.set(FIELD_CENTER_X, FIELD_FLOOR_Y + 0.095, FIELD_CENTER_Z);
+      soccerBall.castShadow = true;
+      arenaGroup.add(soccerBall);
+
+      // 햄스터 로봇 6대 생성 (3 Red vs 3 Blue)
+      function createHamsterRobot(team, index, startX, startZ) {
+        const bot = new THREE.Group();
+        const isRed = team === 'red';
+        const shellColor = isRed ? '#ef4444' : '#2563eb';
+        const ledColor = isRed ? '#fca5a5' : '#7dd3fc';
+
+        // 메인 햄스터 로봇 바디 (귀여운 흰색 + 팀 컬러 상판 커버)
+        const baseChassis = new THREE.Mesh(
+          new THREE.BoxGeometry(0.24, 0.11, 0.26),
+          new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, metalness: 0.1 })
+        );
+        baseChassis.position.y = 0.075;
+        baseChassis.castShadow = true;
+        bot.add(baseChassis);
+
+        // 팀 컬러 상부 돔 커버
+        const topCover = new THREE.Mesh(
+          new THREE.BoxGeometry(0.21, 0.045, 0.21),
+          new THREE.MeshStandardMaterial({ color: shellColor, roughness: 0.35 })
+        );
+        topCover.position.set(0, 0.145, -0.01);
+        bot.add(topCover);
+
+        // 전면 듀얼 LED 눈 (근접 센서 겸용)
+        const eyeMat = new THREE.MeshStandardMaterial({
+          color: ledColor,
+          emissive: ledColor,
+          emissiveIntensity: 1.4
+        });
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeMat);
+        eyeL.position.set(-0.055, 0.095, 0.13);
+        const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeMat);
+        eyeR.position.set(0.055, 0.095, 0.13);
+        bot.add(eyeL, eyeR);
+
+        // 전면 축구 슈팅 범퍼/키커
+        const bumper = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.04, 0.04),
+          new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 })
+        );
+        bumper.position.set(0, 0.04, 0.145);
+        bot.add(bumper);
+
+        // 좌/우 바퀴
+        const wheelMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.8 });
+        const wheelL = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.028, 16), wheelMat);
+        wheelL.rotation.z = Math.PI / 2;
+        wheelL.position.set(-0.13, 0.045, 0);
+        const wheelR = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.028, 16), wheelMat);
+        wheelR.rotation.z = Math.PI / 2;
+        wheelR.position.set(0.13, 0.045, 0);
+        bot.add(wheelL, wheelR);
+
+        // 안테나 깃발
+        const antenna = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.006, 0.006, 0.12, 8),
+          new THREE.MeshStandardMaterial({ color: '#64748b' })
+        );
+        antenna.position.set(0.07, 0.21, -0.07);
+        bot.add(antenna);
+
+        bot.position.set(startX, FIELD_FLOOR_Y, startZ);
+        bot.traverse(c => {
+          if (c.isMesh) {
+            c.userData = { facilityId: 'arena' };
+            interactiveObjects.push(c);
+          }
+        });
+        arenaGroup.add(bot);
+
+        return {
+          mesh: bot,
+          team,
+          role: index === 0 ? 'striker' : index === 1 ? 'midfielder' : 'defender',
+          homePos: new THREE.Vector3(startX, FIELD_FLOOR_Y, startZ),
+          vel: new THREE.Vector3(),
+          speed: 1.15 + index * 0.12
+        };
+      }
+
+      // 레드 팀 3대 (남측 진영 -> 북측 골대 공격)
+      robots.push(createHamsterRobot('red', 0, FIELD_CENTER_X, FIELD_CENTER_Z + 0.65));
+      robots.push(createHamsterRobot('red', 1, FIELD_CENTER_X - 0.72, FIELD_CENTER_Z + 1.35));
+      robots.push(createHamsterRobot('red', 2, FIELD_CENTER_X + 0.55, FIELD_CENTER_Z + 2.05));
+
+      // 블루 팀 3대 (북측 진영 -> 남측 골대 공격)
+      robots.push(createHamsterRobot('blue', 0, FIELD_CENTER_X + 0.15, FIELD_CENTER_Z - 0.75));
+      robots.push(createHamsterRobot('blue', 1, FIELD_CENTER_X + 0.75, FIELD_CENTER_Z - 1.45));
+      robots.push(createHamsterRobot('blue', 2, FIELD_CENTER_X - 0.5, FIELD_CENTER_Z - 2.05));
+
+      // 서측 후면벽 연출 (PDF Pages 7, 9, 10: AI 회로 벽화 + 기존 소화전 + 아크릴 로봇 쇼케이스)
+      const rearGraphicPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(6.4, 2.0),
+        new THREE.MeshStandardMaterial({ map: getRearWallGraphicTexture(), roughness: 0.5 })
+      );
+      rearGraphicPlane.rotation.y = Math.PI / 2;
+      rearGraphicPlane.position.set(-HALF_W + 0.015, 1.68, -1.45);
+      rearGraphicPlane.userData = { facilityId: 'wall_art' };
+      interactiveObjects.push(rearGraphicPlane);
+      arenaGroup.add(rearGraphicPlane);
+
+      // LED 빛나는 회로 라인 스트립 (저녁 조명 시 빛남)
+      const ledStripMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: '#38bdf8',
+        emissiveIntensity: 0.75
+      });
+      circuitGlowMaterials.push(ledStripMat);
+
+      const ledLine1 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 2.4), ledStripMat);
+      ledLine1.position.set(-HALF_W + 0.02, 2.15, -1.8);
+      const ledLine2 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 1.9), ledStripMat);
+      ledLine2.position.set(-HALF_W + 0.02, 1.35, -0.6);
+      arenaGroup.add(ledLine1, ledLine2);
+
+      // 기존 소화전 존치 (PDF Page 2, 5, 7: Z = +2.85 부근 서측벽)
+      const hydrantGroup = new THREE.Group();
+      const hydrantBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 1.25, 0.68),
+        new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.75, roughness: 0.25 })
+      );
+      hydrantBox.position.y = 0.78;
+      hydrantGroup.add(hydrantBox);
+
+      // 소화전 상단 적색 발신기/경종 2개
+      const bellMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3 });
+      const bell1 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 16), bellMat);
+      bell1.rotation.z = Math.PI / 2;
+      bell1.position.set(0.08, 1.22, -0.14);
+      const bell2 = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 16), bellMat);
+      bell2.rotation.z = Math.PI / 2;
+      bell2.position.set(0.08, 1.22, 0.08);
+      hydrantGroup.add(bell1, bell2);
+
+      hydrantGroup.position.set(-HALF_W + 0.07, 0, 2.85);
+      hydrantGroup.traverse(c => {
+        if (c.isMesh) {
+          c.userData = { facilityId: 'wall_art' };
+          interactiveObjects.push(c);
+        }
+      });
+      arenaGroup.add(hydrantGroup);
+
+      // 원통 기둥 + 아크릴 로봇 쇼케이스 3개 (PDF Page 7, 10)
+      const acrylicMat = new THREE.MeshPhysicalMaterial({
+        color: '#e0f2fe',
+        transparent: true,
+        opacity: 0.35,
+        roughness: 0.08
+      });
+      const showcaseData = [
+        { z: 3.65, h: 1.35, botColor: '#0284c7' },
+        { z: 3.25, h: 1.85, botColor: '#1e293b' },
+        { z: 2.35, h: 1.45, botColor: '#2563eb' }
+      ];
+      showcaseData.forEach((sc, i) => {
+        if (i < 2) {
+          const pillar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, sc.h, 20),
+            new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4 })
+          );
+          pillar.position.set(-HALF_W + 0.18, sc.h / 2, sc.z);
+          arenaGroup.add(pillar);
+        }
+        const caseBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 0.36), acrylicMat);
+        caseBox.position.set(-HALF_W + 0.18, sc.h + 0.18, sc.z);
+        arenaGroup.add(caseBox);
+
+        // 내부 전시 미니 로봇
+        const miniBot = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.18, 0.14),
+          new THREE.MeshStandardMaterial({ color: sc.botColor, metalness: 0.4, roughness: 0.3 })
+        );
+        miniBot.position.set(-HALF_W + 0.18, sc.h + 0.11, sc.z);
+        arenaGroup.add(miniBot);
+      });
+    }
+
+    // 8. 동측 전면 교육 월: 86인치 전자칠판 + 붙박이 수납가구 + AI CLASSROOM 배너 (PDF Page 4, 13)
+    function buildFrontTeachingWall() {
+      const frontGroup = new THREE.Group();
+      scene.add(frontGroup);
+
+      const cabinetMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55 });
+      const seamMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.6 });
+      const wallCenterZ = -PLAY_STRIP_D / 2; // -1.35m
+      const totalSpanZ = 7.10;
+
+      // 상단 AI CLASSROOM 네이비 헤더 배너 (Y = 2.28 ~ 2.72)
+      const bannerMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.44, totalSpanZ),
+        new THREE.MeshStandardMaterial({ map: getFrontBannerTexture(), roughness: 0.4 })
+      );
+      bannerMesh.position.set(HALF_W - 0.08, 2.50, wallCenterZ);
+      bannerMesh.userData = { facilityId: 'smartboard' };
+      interactiveObjects.push(bannerMesh);
+      frontGroup.add(bannerMesh);
+
+      // 하부 붙박이 수납장 (높이 0.82m, 깊이 0.48m)
+      const lowerCab = new THREE.Mesh(
+        new THREE.BoxGeometry(0.48, 0.82, totalSpanZ),
+        cabinetMat
+      );
+      lowerCab.position.set(HALF_W - 0.24, 0.41, wallCenterZ);
+      lowerCab.castShadow = true;
+      lowerCab.receiveShadow = true;
+      frontGroup.add(lowerCab);
+
+      // 하부장 도어 분할 라인
+      for (let i = -7; i <= 7; i++) {
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.78, 0.012), seamMat);
+        seam.position.set(HALF_W - 0.24, 0.41, wallCenterZ + i * 0.46);
+        frontGroup.add(seam);
+      }
+
+      // 좌/우 상부 수납장
+      const sideCabZ = 1.95;
+      const upperLeft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.44, sideCabZ), cabinetMat);
+      upperLeft.position.set(HALF_W - 0.21, 1.55, wallCenterZ - (totalSpanZ / 2 - sideCabZ / 2));
+      frontGroup.add(upperLeft);
+
+      const upperRight = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.44, sideCabZ), cabinetMat);
+      upperRight.position.set(HALF_W - 0.21, 1.55, wallCenterZ + (totalSpanZ / 2 - sideCabZ / 2));
+      frontGroup.add(upperRight);
+
+      // 우측 블루 자석형 게시판 (PDF Page 13)
+      const bulletinBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 1.28, 1.15),
+        new THREE.MeshStandardMaterial({ color: '#60a5fa', roughness: 0.65 })
+      );
+      bulletinBoard.position.set(HALF_W - 0.425, 1.56, wallCenterZ + 2.88);
+      frontGroup.add(bulletinBoard);
+
+      // 중앙 86인치 전자칠판 (폭 2.15m × 높이 1.24m)
+      const boardFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.10, 1.28, 2.22),
+        new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.6, roughness: 0.3 })
+      );
+      boardFrame.position.set(HALF_W - 0.28, 1.56, wallCenterZ - 0.15);
+      boardFrame.castShadow = true;
+      frontGroup.add(boardFrame);
+
+      const screenPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.12, 1.19),
+        new THREE.MeshStandardMaterial({
+          map: getSmartboardScreenTexture(),
+          emissive: '#ffffff',
+          emissiveMap: getSmartboardScreenTexture(),
+          emissiveIntensity: 0.35,
+          roughness: 0.2
+        })
+      );
+      screenPlane.rotation.y = -Math.PI / 2;
+      screenPlane.position.set(HALF_W - 0.332, 1.56, wallCenterZ - 0.15);
+      screenPlane.userData = { facilityId: 'smartboard' };
+      interactiveObjects.push(screenPlane);
+      frontGroup.add(screenPlane);
+
+      // 슬라이딩 이동도어 화이트보드 2짝 (전자칠판 좌/우)
+      const wbMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.18, metalness: 0.05 });
+      const wbLeft = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.26, 0.92), wbMat);
+      wbLeft.position.set(HALF_W - 0.43, 1.56, wallCenterZ - 1.75);
+      const wbRight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.26, 0.92), wbMat);
+      wbRight.position.set(HALF_W - 0.43, 1.56, wallCenterZ + 1.45);
+      frontGroup.add(wbLeft, wbRight);
+    }
+
+    // 9. 북측 창가 낮은 수납장 6EA & 키큰 유리 장식장 2EA (PDF Page 2, 12)
+    function buildWindowWallCabinets() {
+      const winCabGroup = new THREE.Group();
+      scene.add(winCabGroup);
+
+      const whiteMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55 });
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: '#e0f2fe',
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.1
+      });
+      const frameMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.5, roughness: 0.3 });
+
+      // 낮은 수납장 6개 (900 × 300 × 640mm) - 제2베이 좌측 3개, 제3베이 우측 3개
+      const lowPositionsX = [-3.65, -2.75, -1.85, 1.85, 2.75, 3.65];
+      lowPositionsX.forEach(lx => {
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.89, 0.64, 0.32), whiteMat);
+        cab.position.set(lx, 0.32, -HALF_D + 0.16);
+        cab.castShadow = true;
+        cab.receiveShadow = true;
+        cab.userData = { facilityId: 'window_cabinets' };
+        interactiveObjects.push(cab);
+        winCabGroup.add(cab);
+      });
+
+      // 키큰 수납장 2개 (1100 × 300 × 2200mm) - 중앙 기둥(X = -0.025) 좌/우 인접
+      const tallPositionsX = [-0.92, 0.92];
+      tallPositionsX.forEach((tx, idx) => {
+        // 하부 불투명 수납장 (높이 0.85m)
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.85, 0.32), whiteMat);
+        lower.position.set(tx, 0.425, -HALF_D + 0.16);
+        lower.castShadow = true;
+        lower.userData = { facilityId: 'window_cabinets' };
+        interactiveObjects.push(lower);
+        winCabGroup.add(lower);
+
+        // 상부 유리 진열장 (0.85m ~ 2.20m)
+        const upperBack = new THREE.Mesh(new THREE.BoxGeometry(1.06, 1.35, 0.03), whiteMat);
+        upperBack.position.set(tx, 1.525, -HALF_D + 0.02);
+        winCabGroup.add(upperBack);
+
+        const glassFront = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.33, 0.02), glassMat);
+        glassFront.position.set(tx, 1.525, -HALF_D + 0.31);
+        glassFront.userData = { facilityId: 'window_cabinets' };
+        interactiveObjects.push(glassFront);
+        winCabGroup.add(glassFront);
+
+        // 내부 유리 선반 3단 + AI 교구 박스
+        for (let s = 0; s < 3; s++) {
+          const sy = 1.18 + s * 0.34;
+          const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.02, 0.28), frameMat);
+          shelf.position.set(tx, sy, -HALF_D + 0.16);
+          winCabGroup.add(shelf);
+
+          const kitBox = new THREE.Mesh(
+            new THREE.BoxGeometry(0.26, 0.14, 0.18),
+            new THREE.MeshStandardMaterial({ color: (s + idx) % 2 === 0 ? '#2563eb' : '#0ea5e9', roughness: 0.4 })
+          );
+          kitBox.position.set(tx + (s % 2 === 0 ? -0.22 : 0.22), sy + 0.08, -HALF_D + 0.16);
+          winCabGroup.add(kitBox);
+        }
+      });
+    }
+
+    // 10. 학습 및 활동공간 가구: 6인용 모둠 테이블 4조(24석) + 교사용 책상 (PDF Page 2)
+    function buildLearningZoneFurniture() {
+      deskClustersGroup = new THREE.Group();
+      scene.add(deskClustersGroup);
+
+      const deskTopMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.42 });
+      const deskEdgeMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.5 });
+      const legMat = new THREE.MeshStandardMaterial({ color: '#64748b', metalness: 0.6, roughness: 0.35 });
+      const chairSeatMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.65 });
+      const chairBackMat = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.55 });
+
+      // 1인용 사다리꼴 모듈 책상 + 의자 유닛 생성 함수
+      function createStudentUnit() {
+        const unit = new THREE.Group();
+
+        // 사다리꼴 상판 (CylinderGeometry 4각 변형으로 깔끔한 사다리꼴 구현)
+        const shape = new THREE.Shape();
+        shape.moveTo(-0.42, -0.24);
+        shape.lineTo(0.42, -0.24);
+        shape.lineTo(0.24, 0.24);
+        shape.lineTo(-0.24, 0.24);
+        shape.closePath();
+
+        const extrudeSettings = { depth: 0.028, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 2 };
+        const topGeo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+        topGeo.rotateX(Math.PI / 2);
+        const topMesh = new THREE.Mesh(topGeo, deskTopMat);
+        topMesh.position.y = 0.72;
+        topMesh.castShadow = true;
+        topMesh.receiveShadow = true;
+        unit.add(topMesh);
+
+        // 책상 다리 4개
+        const legOffsets = [[-0.34, -0.18], [0.34, -0.18], [-0.19, 0.18], [0.19, 0.18]];
+        legOffsets.forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.70, 10), legMat);
+          leg.position.set(lx, 0.35, lz);
+          leg.castShadow = true;
+          unit.add(leg);
+        });
+
+        // 학생용 의자 (책상 바깥쪽 -Z 방향에 배치)
+        const chair = new THREE.Group();
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.035, 0.36), chairSeatMat);
+        seat.position.y = 0.42;
+        seat.castShadow = true;
+        chair.add(seat);
+
+        const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 0.035), chairBackMat);
+        backrest.position.set(0, 0.64, -0.17);
+        backrest.castShadow = true;
+        chair.add(backrest);
+
+        [[-0.15, -0.14], [0.15, -0.14], [-0.15, 0.14], [0.15, 0.14]].forEach(([cx, cz]) => {
+          const cLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.41, 8), legMat);
+          cLeg.position.set(cx, 0.205, cz);
+          chair.add(cLeg);
+        });
+
+        chair.position.set(0, 0, -0.44);
+        unit.add(chair);
+
+        unit.traverse(c => {
+          if (c.isMesh) {
+            c.userData = { facilityId: 'desks' };
+            interactiveObjects.push(c);
+          }
+        });
+        return unit;
+      }
+
+      // 4개 조 × 6명 = 24개 책상 유닛 생성
+      const clusterCenters = [
+        { x: -1.15, z: -2.65 }, // 북서 조
+        { x: 3.15, z: -2.65 },  // 북동 조
+        { x: -1.15, z: 0.25 },  // 남서 조
+        { x: 3.15, z: 0.25 }    // 남동 조
+      ];
+
+      clusterCenters.forEach((center, cIdx) => {
+        for (let s = 0; s < 6; s++) {
+          const unit = createStudentUnit();
+          const angle = (s / 6) * Math.PI * 2;
+          const radius = 0.56;
+          const tx = center.x + Math.sin(angle) * radius;
+          const tz = center.z + Math.cos(angle) * radius;
+          const rotY = angle + Math.PI; // 안쪽(모둠 중심)을 바라보도록 회전
+
+          unit.position.set(tx, 0, tz);
+          unit.rotation.y = rotY;
+          deskClustersGroup.add(unit);
+
+          deskTargets.push({
+            mesh: unit,
+            clusterIdx: cIdx,
+            seatIdx: s,
+            defaultPos: new THREE.Vector3(tx, 0, tz),
+            defaultRot: rotY,
+            targetPos: new THREE.Vector3(tx, 0, tz),
+            targetRot: rotY
+          });
+        }
+      });
+
+      // 교사용 책상 (1500 × 700 × 720mm, 우측 창가 코너 - PDF Page 2)
+      const teacherGroup = new THREE.Group();
+      const tTop = new THREE.Mesh(
+        new THREE.BoxGeometry(0.70, 0.035, 1.50),
+        new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.4 })
+      );
+      tTop.position.y = 0.72;
+      tTop.castShadow = true;
+      teacherGroup.add(tTop);
+
+      const tModesty = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.55, 1.38),
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.6 })
+      );
+      tModesty.position.set(-0.28, 0.42, 0);
+      teacherGroup.add(tModesty);
+
+      [[-0.31, -0.68], [0.31, -0.68], [-0.31, 0.68], [0.31, 0.68]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.70, 0.04), legMat);
+        leg.position.set(lx, 0.35, lz);
+        teacherGroup.add(leg);
+      });
+
+      // 교사용 듀얼 모니터
+      const monitor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.36, 0.62),
+        new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.3 })
+      );
+      monitor.position.set(-0.12, 0.98, -0.2);
+      teacherGroup.add(monitor);
+
+      // 교사용 회전 의자
+      const tChair = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.52, 0.46),
+        new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5 })
+      );
+      tChair.position.set(0.48, 0.45, 0);
+      teacherGroup.add(tChair);
+
+      teacherGroup.position.set(6.55, 0, -3.75);
+      teacherGroup.traverse(c => {
+        if (c.isMesh) {
+          c.userData = { facilityId: 'desks' };
+          interactiveObjects.push(c);
+        }
+      });
+      scene.add(teacherGroup);
+    }
+
+    // 11. 체험 및 놀이 활동구역 신발장 & 주출입구 유리도어/사인월 (PDF Page 2, 4, 6)
+    function buildPlayZoneAndEntrance() {
+      const entGroup = new THREE.Group();
+      scene.add(entGroup);
+
+      // 신발장 (1000 × 310 × 1000mm - PDF Page 2, 우측 기둥 옆)
+      const shoeRack = new THREE.Group();
+      const rackBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 1.00, 1.05),
+        new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.55 })
+      );
+      rackBody.position.y = 0.50;
+      rackBody.castShadow = true;
+      rackBody.receiveShadow = true;
+      shoeRack.add(rackBody);
+
+      // 신발장 상단 화분/안내판 포인트
+      const topTray = new THREE.Mesh(
+        new THREE.BoxGeometry(0.34, 0.03, 1.07),
+        new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.4 })
+      );
+      topTray.position.y = 1.015;
+      shoeRack.add(topTray);
+
+      shoeRack.position.set(3.85, 0, DIVIDER_Z + 0.55);
+      shoeRack.traverse(c => {
+        if (c.isMesh) {
+          c.userData = { facilityId: 'play_zone' };
+          interactiveObjects.push(c);
+        }
+      });
+      entGroup.add(shoeRack);
+
+      // 주출입구 (우측 하단 X = +8.775, Z = +2.775 ~ +4.925, 폭 2.15m)
+      const doorCenterZ = 3.85;
+      const doorW = 2.15;
+      const doorH = 2.20;
+      const navyFrameMat = new THREE.MeshStandardMaterial({ color: '#132547', roughness: 0.45 });
+
+      // 상단 목공 사인월 ("신나는 AI교실" + T5 간접조명, Y = 2.20 ~ 2.80)
+      const headerSign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.60, doorW + 0.16),
+        new THREE.MeshStandardMaterial({
+          map: getEntranceHeaderTexture(),
+          emissive: '#ffffff',
+          emissiveMap: getEntranceHeaderTexture(),
+          emissiveIntensity: 0.25,
+          roughness: 0.4
+        })
+      );
+      headerSign.position.set(HALF_W + 0.04, 2.50, doorCenterZ);
+      headerSign.userData = { facilityId: 'entrance' };
+      interactiveObjects.push(headerSign);
+      entGroup.add(headerSign);
+
+      // 좌/우 네이비 도어 프레임 기둥
+      const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.22, ROOM_H, 0.12), navyFrameMat);
+      frameL.position.set(HALF_W + 0.04, ROOM_H / 2, doorCenterZ - doorW / 2 - 0.04);
+      const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.22, ROOM_H, 0.12), navyFrameMat);
+      frameR.position.set(HALF_W + 0.04, ROOM_H / 2, doorCenterZ + doorW / 2 + 0.04);
+      entGroup.add(frameL, frameR);
+
+      // 양개형 강화유리 도어 2짝 + 스테인리스 대형 핸들
+      const glassDoorMat = new THREE.MeshPhysicalMaterial({
+        color: '#e0f2fe',
+        transparent: true,
+        opacity: 0.36,
+        roughness: 0.08,
+        metalness: 0.1
+      });
+      const steelMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.85, roughness: 0.2 });
+
+      [-1, 1].forEach(side => {
+        const leafW = doorW / 2 - 0.02;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.03, doorH - 0.04, leafW), glassDoorMat);
+        leaf.position.set(HALF_W + 0.04, doorH / 2, doorCenterZ + side * (leafW / 2 + 0.01));
+        leaf.userData = { facilityId: 'entrance' };
+        interactiveObjects.push(leaf);
+        entGroup.add(leaf);
+
+        // 세로형 스텐 손잡이
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 12), steelMat);
+        handle.position.set(HALF_W - 0.02, 1.05, doorCenterZ + side * 0.11);
+        entGroup.add(handle);
+      });
+
+      // 출입구 옆 네이비 로봇 아트월 패널 (PDF Page 6 시안1 반영)
+      const sideArtWall = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, ROOM_H, 1.65),
+        new THREE.MeshStandardMaterial({ map: getEntranceSideWallTexture(), roughness: 0.45 })
+      );
+      sideArtWall.position.set(HALF_W + 0.06, ROOM_H / 2, DIVIDER_Z - 0.35);
+      sideArtWall.userData = { facilityId: 'entrance' };
+      interactiveObjects.push(sideArtWall);
+      entGroup.add(sideArtWall);
+    }
+
+    // 12. 천정도 구현 (PDF Page 3: 보(Beam) + LED 평판등 + 시스템 에어컨 3대, 기본 숨김 토글 가능)
+    function buildCeilingAndAC() {
+      ceilingGroup = new THREE.Group();
+      ceilingGroup.visible = false; // 기본 조감도 시야 확보를 위해 꺼둠 (우측 토글로 ON 가능)
+      scene.add(ceilingGroup);
+
+      const ceilMat = new THREE.MeshStandardMaterial({
+        color: '#f8fafc',
+        roughness: 0.85,
+        side: THREE.DoubleSide
+      });
+      const beamMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.75 });
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: '#ffffff',
+        emissive: '#f8fafc',
+        emissiveIntensity: 0.85
+      });
+
+      // 천장 슬래브
+      const slab = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), ceilMat);
+      slab.rotation.x = Math.PI / 2;
+      slab.position.y = ROOM_H;
+      ceilingGroup.add(slab);
+
+      // 천장 구조 보 (기둥 열을 연결하는 가로/세로 보)
+      [-4.65, -0.53, 3.61].forEach(bx => {
+        const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, ROOM_D), beamMat);
+        crossBeam.position.set(bx, ROOM_H - 0.12, 0);
+        ceilingGroup.add(crossBeam);
+      });
+      const longBeam = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.24, 0.36), beamMat);
+      longBeam.position.set(0, ROOM_H - 0.12, DIVIDER_Z);
+      ceilingGroup.add(longBeam);
+
+      // LED 평판 조명 (4베이 × 4열 = 16개)
+      const bayX = [-6.8, -2.6, 1.55, 6.2];
+      const rowZ = [-3.6, -1.35, 0.9, 3.55];
+      bayX.forEach(lx => {
+        rowZ.forEach(lz => {
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.03, 0.34), ledMat);
+          panel.position.set(lx, ROOM_H - 0.02, lz);
+          ceilingGroup.add(panel);
+        });
+      });
+
+      // 4-Way 천장형 시스템 에어컨 3대 (PDF Page 3)
+      [-6.2, -2.2, 2.0].forEach(ax => {
+        const acUnit = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.06, 0.95),
+          new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 })
+        );
+        acUnit.position.set(ax, ROOM_H - 0.04, -1.4);
+        ceilingGroup.add(acUnit);
+      });
+    }
+
+    // 13. 햄스터 로봇 자율 축구 물리 및 AI 스티어링 시뮬레이션
+    function updateHamsterSoccer(dt) {
+      if (!soccerActive || !soccerBall || robots.length === 0) return;
+
+      const step = Math.min(dt, 0.05) * soccerSpeedMultiplier;
+
+      if (goalCooldown > 0) {
+        goalCooldown -= step;
+      }
+
+      // 공 물리 업데이트 (마찰력 및 벽 반사)
+      soccerBall.position.addScaledVector(ballVel, step);
+      soccerBall.rotation.x += ballVel.z * step * 6;
+      soccerBall.rotation.z -= ballVel.x * step * 6;
+      ballVel.multiplyScalar(Math.pow(0.45, step)); // 바닥 마찰 감속
+
+      const minX = FIELD_CENTER_X - FIELD_W / 2 + 0.12;
+      const maxX = FIELD_CENTER_X + FIELD_W / 2 - 0.12;
+      const minZ = FIELD_CENTER_Z - FIELD_L / 2 + 0.12;
+      const maxZ = FIELD_CENTER_Z + FIELD_L / 2 - 0.12;
+
+      // 좌/우 사이드 쿠션 바운스
+      if (soccerBall.position.x < minX) {
+        soccerBall.position.x = minX;
+        ballVel.x = Math.abs(ballVel.x) * 0.85;
+      } else if (soccerBall.position.x > maxX) {
+        soccerBall.position.x = maxX;
+        ballVel.x = -Math.abs(ballVel.x) * 0.85;
+      }
+
+      // 골인 판정 (골대 폭 내측 |X - FIELD_CENTER_X| < 0.48)
+      const inGoalMouth = Math.abs(soccerBall.position.x - FIELD_CENTER_X) < 0.48;
+      if (soccerBall.position.z < minZ) {
+        if (inGoalMouth && goalCooldown <= 0) {
+          onGoalScored('red'); // 레드 팀이 북측 골대에 득점
+          return;
+        }
+        soccerBall.position.z = minZ;
+        ballVel.z = Math.abs(ballVel.z) * 0.85;
+      } else if (soccerBall.position.z > maxZ) {
+        if (inGoalMouth && goalCooldown <= 0) {
+          onGoalScored('blue'); // 블루 팀이 남측 골대에 득점
+          return;
+        }
+        soccerBall.position.z = maxZ;
+        ballVel.z = -Math.abs(ballVel.z) * 0.85;
+      }
+
+      // 각 햄스터 로봇 AI 행동 제어
+      robots.forEach((bot, idx) => {
+        const pos = bot.mesh.position;
+        const toBall = new THREE.Vector3().subVectors(soccerBall.position, pos);
+        toBall.y = 0;
+        const distToBall = toBall.length();
+
+        // 역할별 목표 지점 계산
+        let target = new THREE.Vector3();
+        if (bot.role === 'striker') {
+          // 공격수는 공 뒤쪽으로 돌아 들어가 상대 골대 방향으로 킥 유도
+          const attackDirZ = bot.team === 'red' ? -1 : 1;
+          target.copy(soccerBall.position);
+          target.z -= attackDirZ * 0.14;
+        } else if (bot.role === 'midfielder') {
+          // 미드필더는 공이 자기 구역 근처면 추격, 아니면 측면 지원
+          if (distToBall < 2.2) {
+            target.copy(soccerBall.position);
+          } else {
+            target.set(
+              bot.homePos.x + Math.sin(performance.now() * 0.0015 + idx) * 0.45,
+              FIELD_FLOOR_Y,
+              (bot.homePos.z + soccerBall.position.z) * 0.5
+            );
+          }
+        } else {
+          // 수비수는 골문 앞 방어 라인 유지하며 공 근접 시 걷어내기
+          if (distToBall < 1.35) {
+            target.copy(soccerBall.position);
+          } else {
+            target.set(
+              THREE.MathUtils.clamp(soccerBall.position.x * 0.65 + FIELD_CENTER_X * 0.35, minX + 0.3, maxX - 0.3),
+              FIELD_FLOOR_Y,
+              bot.homePos.z
+            );
+          }
+        }
+
+        // 로봇 간 충돌 회피력 (Separation)
+        const steer = new THREE.Vector3().subVectors(target, pos);
+        steer.y = 0;
+        if (steer.length() > 0.02) steer.normalize();
+
+        robots.forEach((other, oIdx) => {
+          if (idx === oIdx) return;
+          const diff = new THREE.Vector3().subVectors(pos, other.mesh.position);
+          diff.y = 0;
+          const d = diff.length();
+          if (d > 0.001 && d < 0.34) {
+            steer.addScaledVector(diff.normalize(), (0.34 - d) * 4.5);
+          }
+        });
+
+        if (steer.length() > 0.001) {
+          steer.normalize();
+          pos.addScaledVector(steer, bot.speed * step);
+
+          // 부드러운 차체 회전 (전면 눈/범퍼가 이동 방향을 향하도록)
+          const desiredAngle = Math.atan2(steer.x, steer.z);
+          let diffAngle = desiredAngle - bot.mesh.rotation.y;
+          while (diffAngle > Math.PI) diffAngle -= Math.PI * 2;
+          while (diffAngle < -Math.PI) diffAngle += Math.PI * 2;
+          bot.mesh.rotation.y += diffAngle * Math.min(1, step * 8);
+        }
+
+        // 경기장 경계 클램프
+        pos.x = THREE.MathUtils.clamp(pos.x, minX + 0.08, maxX - 0.08);
+        pos.z = THREE.MathUtils.clamp(pos.z, minZ + 0.08, maxZ - 0.08);
+
+        // 공과 충돌 시 슈팅/패스 킥!
+        const newDist = Math.hypot(soccerBall.position.x - pos.x, soccerBall.position.z - pos.z);
+        if (newDist < 0.23) {
+          const enemyGoalZ = bot.team === 'red' ? minZ : maxZ;
+          const kickDir = new THREE.Vector3(
+            (FIELD_CENTER_X + (Math.random() - 0.5) * 0.75) - pos.x,
+            0,
+            enemyGoalZ - pos.z
+          ).normalize();
+
+          const kickPower = 2.35 + Math.random() * 0.95;
+          ballVel.copy(kickDir).multiplyScalar(kickPower);
+          soccerBall.position.addScaledVector(kickDir, 0.08);
+        }
+      });
+    }
+
+    // 득점 처리 및 리셋
+    function onGoalScored(team) {
+      goalCooldown = 2.2;
+      if (team === 'red') {
+        scoreRed++;
+        document.getElementById('score-red').textContent = scoreRed;
+        showGoalToast('🔴 레드 팀 햄스터 로봇 GOAL!');
+      } else {
+        scoreBlue++;
+        document.getElementById('score-blue').textContent = scoreBlue;
+        showGoalToast('🔵 블루 팀 햄스터 로봇 GOAL!');
+      }
+
+      // 공 중앙 킥오프 리셋
+      soccerBall.position.set(FIELD_CENTER_X, FIELD_FLOOR_Y + 0.095, FIELD_CENTER_Z);
+      ballVel.set((Math.random() - 0.5) * 1.4, 0, (team === 'red' ? 1 : -1) * 1.1);
+
+      // 로봇 초기 포지션 복귀
+      robots.forEach(bot => {
+        bot.mesh.position.copy(bot.homePos);
+      });
+    }
+
+    function showGoalToast(msg) {
+      const toast = document.getElementById('goal-toast');
+      document.getElementById('goal-toast-text').textContent = msg;
+      toast.classList.remove('opacity-0', 'scale-90');
+      toast.classList.add('opacity-100', 'scale-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100', 'scale-100');
+        toast.classList.add('opacity-0', 'scale-90');
+      }, 2200);
+    }
+
+    // 14. 수업 공간 레이아웃 전환 (책상 24석 부드러운 이동 애니메이션)
+    function applyLayoutMode(mode) {
+      currentLayoutMode = mode;
+      const badge = document.getElementById('badge-mode');
+      soccerSpeedMultiplier = mode === 'tournament' ? 1.55 : 1.0;
+
+      if (mode === 'default') {
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>시안 기본 배치 · 24석`;
+        deskTargets.forEach(item => {
+          item.targetPos.copy(item.defaultPos);
+          item.targetRot = item.defaultRot;
+        });
+      } else if (mode === 'lecture') {
+        // 전자칠판(+X 방향)을 바라보는 4열 × 6행 강의식 정렬
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-indigo-600"></span>전자칠판 중심 수업 · 24석`;
+        deskTargets.forEach((item, idx) => {
+          const row = Math.floor(idx / 6); // 0..3 (X축 열)
+          const col = idx % 6;             // 0..5 (Z축 행)
+          const tx = -2.2 + row * 2.15;
+          const tz = -3.75 + col * 1.02;
+          item.targetPos.set(tx, 0, tz);
+          item.targetRot = Math.PI / 2; // 책상 정면이 +X(전자칠판)를 향함
+        });
+      } else if (mode === 'tournament') {
+        // 로봇 경기장 관람을 위해 모둠 테이블을 경기장 방향(-X) 개방형 말발굽 배치
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping"></span>로봇 축구 토너먼트 LIVE`;
+        deskTargets.forEach((item, idx) => {
+          const group = Math.floor(idx / 8); // 3개 관전 구역
+          const sub = idx % 8;
+          if (group === 0) {
+            item.targetPos.set(-2.6 + (sub % 2) * 1.15, 0, -3.6 + Math.floor(sub / 2) * 1.45);
+            item.targetRot = -Math.PI / 2;
+          } else if (group === 1) {
+            item.targetPos.set(1.2 + (sub % 2) * 1.25, 0, -3.6 + Math.floor(sub / 2) * 1.45);
+            item.targetRot = -Math.PI / 2;
+          } else {
+            item.targetPos.set(4.8 + (sub % 2) * 1.15, 0, -3.2 + Math.floor(sub / 2) * 1.35);
+            item.targetRot = -Math.PI / 2;
+          }
+        });
+      } else if (mode === 'showcase') {
+        // AI 성과공유회: 상·하 벽면 쪽으로 부스형 배치하여 중앙 대형 통로 개방
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>AI 성과공유회 · 중앙 개방`;
+        deskTargets.forEach((item, idx) => {
+          const isTopSide = idx < 12;
+          const localIdx = idx % 12;
+          const booth = Math.floor(localIdx / 3);
+          const posInBooth = localIdx % 3;
+          const tx = -2.6 + booth * 2.55 + (posInBooth - 1) * 0.72;
+          const tz = isTopSide ? -3.45 : 1.05;
+          item.targetPos.set(tx, 0, tz);
+          item.targetRot = isTopSide ? 0 : Math.PI;
+        });
+      }
+    }
+
+    // 15. 카메라 프리셋 및 포커스 트위닝
+    function flyToCamera(pos, target) {
+      camAnim.active = true;
+      camAnim.startPos.copy(camera.position);
+      camAnim.endPos.copy(pos);
+      camAnim.startTarget.copy(controls.target);
+      camAnim.endTarget.copy(target);
+      camAnim.progress = 0;
+    }
+
+    function setCameraPreset(presetName) {
+      const presets = {
+        overview: { pos: new THREE.Vector3(11.8, 10.6, 12.8), target: new THREE.Vector3(0, 0.7, 0) },
+        top: { pos: new THREE.Vector3(0, 18.8, 0.01), target: new THREE.Vector3(0, 0, 0) },
+        arena: { pos: new THREE.Vector3(-1.0, 3.8, 2.3), target: new THREE.Vector3(-6.8, 0.45, -1.35) },
+        front: { pos: new THREE.Vector3(2.4, 1.85, -1.35), target: new THREE.Vector3(8.65, 1.35, -1.35) },
+        window: { pos: new THREE.Vector3(0.1, 2.1, 0.4), target: new THREE.Vector3(0.1, 1.25, -4.75) },
+        entrance: { pos: new THREE.Vector3(3.8, 1.85, 3.65), target: new THREE.Vector3(8.75, 1.45, 3.85) }
+      };
+      const p = presets[presetName];
+      if (p) flyToCamera(p.pos, p.target);
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const active = btn.dataset.preset === presetName;
+        btn.className = active
+          ? 'preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-left border transition cursor-pointer bg-slate-900 text-white border-slate-900'
+          : 'preset-btn px-3 py-2 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 transition cursor-pointer';
+      });
+    }
+
+    function selectFacility(facilityId) {
+      const item = FACILITIES.find(f => f.id === facilityId);
+      if (!item) return;
+
+      flyToCamera(item.camPos, item.camTarget);
+
+      // 하단 상세 정보 카드 업데이트
+      const card = document.getElementById('detail-card');
+      document.getElementById('detail-zone').textContent = item.zone;
+      document.getElementById('detail-title').textContent = `${item.icon} ${item.name}`;
+      document.getElementById('detail-desc').textContent = item.desc;
+
+      const specsEl = document.getElementById('detail-specs');
+      specsEl.innerHTML = item.specs.map(s => `
+        <div class="bg-slate-50/90 rounded-lg p-2 border border-slate-200/70">
+          <div class="text-[10px] text-slate-400 font-medium">${s.label}</div>
+          <div class="text-xs font-bold text-slate-800 mt-0.5">${s.value}</div>
+        </div>
+      `).join('');
+
+      card.classList.remove('hidden');
+
+      // 우측 목록 하이라이트
+      document.querySelectorAll('.facility-item-btn').forEach(btn => {
+        const isSelected = btn.dataset.id === facilityId;
+        btn.classList.toggle('bg-blue-50', isSelected);
+        btn.classList.toggle('border-blue-300', isSelected);
+      });
+    }
+
+    // 16. UI 바인딩 및 3D 이름표(Hotspot) 생성
+    function buildUI() {
+      const listContainer = document.getElementById('facility-list');
+      const labelsLayer = document.getElementById('labels-layer');
+
+      FACILITIES.forEach(fac => {
+        // 우측 사이드바 목록 버튼
+        const btn = document.createElement('button');
+        btn.dataset.id = fac.id;
+        btn.className = 'facility-item-btn w-full px-3 py-2 rounded-xl border border-slate-200/80 bg-white/75 hover:bg-blue-50/60 hover:border-blue-200 text-left flex items-center justify-between transition cursor-pointer group';
+        btn.innerHTML = `
+          <span class="flex items-center gap-2 text-xs font-semibold text-slate-700 group-hover:text-blue-900 truncate">
+            <span>${fac.icon}</span>
+            <span class="truncate">${fac.shortName}</span>
+          </span>
+          <span class="text-[11px] text-slate-400 group-hover:text-blue-700 shrink-0">보기 →</span>
+        `;
+        btn.addEventListener('click', () => selectFacility(fac.id));
+        listContainer.appendChild(btn);
+
+        // 3D 공간 위 플로팅 이름표 DOM
+        const label = document.createElement('div');
+        label.className = 'hotspot-label flex flex-col items-center';
+        label.innerHTML = `
+          <div class="px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-blue-700 text-white text-[11px] font-bold shadow-lg border border-white/25 flex items-center gap-1.5 backdrop-blur-sm">
+            <span class="w-2 h-2 rounded-full bg-sky-400 hotspot-pulse"></span>
+            <span>${fac.shortName}</span>
+          </div>
+          <div class="w-0.5 h-3 bg-slate-900/70"></div>
+        `;
+        label.addEventListener('click', e => {
+          e.stopPropagation();
+          selectFacility(fac.id);
+        });
+        labelsLayer.appendChild(label);
+        labelElements[fac.id] = { el: label, pos: fac.labelPos };
+      });
+
+      // 시점 프리셋 버튼 이벤트
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => setCameraPreset(btn.dataset.preset));
+      });
+
+      // 수업 공간 전환 버튼 이벤트
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.mode;
+          applyLayoutMode(mode);
+          document.querySelectorAll('.mode-btn').forEach(b => {
+            const active = b.dataset.mode === mode;
+            b.className = active
+              ? 'mode-btn w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-left border border-blue-700 bg-blue-50/90 text-blue-950 flex items-center justify-between transition cursor-pointer'
+              : 'mode-btn w-full px-3 py-2.5 rounded-xl text-xs font-semibold text-left border border-slate-200 bg-white/80 hover:bg-slate-50 text-slate-700 flex items-center justify-between transition cursor-pointer';
+          });
+        });
+      });
+
+      // 표시 설정 토글들
+      document.getElementById('toggle-labels').addEventListener('change', e => {
+        showLabels = e.target.checked;
+        document.getElementById('labels-layer').style.display = showLabels ? 'block' : 'none';
+      });
+
+      document.getElementById('toggle-soccer').addEventListener('change', e => {
+        soccerActive = e.target.checked;
+      });
+
+      document.getElementById('toggle-ceiling').addEventListener('change', e => {
+        if (ceilingGroup) ceilingGroup.visible = e.target.checked;
+      });
+
+      document.getElementById('toggle-night').addEventListener('change', e => {
+        isNightMode = e.target.checked;
+        if (isNightMode) {
+          scene.background = new THREE.Color('#0f172a');
+          scene.fog = new THREE.FogExp2('#0f172a', 0.015);
+          sunLight.intensity = 0.25;
+          hemiLight.intensity = 0.38;
+          arenaSpotLight.intensity = 1.6;
+          circuitGlowMaterials.forEach(m => (m.emissiveIntensity = 2.2));
+        } else {
+          scene.background = new THREE.Color('#dfe6ef');
+          scene.fog = new THREE.FogExp2('#dfe6ef', 0.012);
+          sunLight.intensity = 0.95;
+          hemiLight.intensity = 0.78;
+          arenaSpotLight.intensity = 0.45;
+          circuitGlowMaterials.forEach(m => (m.emissiveIntensity = 0.75));
+        }
+      });
+
+      document.getElementById('toggle-autorotate').addEventListener('change', e => {
+        controls.autoRotate = e.target.checked;
+        controls.autoRotateSpeed = 0.9;
+      });
+
+      // 하단 퀵 컨트롤 버튼
+      document.getElementById('btn-zoom-in').addEventListener('click', () => {
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target).multiplyScalar(0.8);
+        camera.position.copy(controls.target).add(dir);
+      });
+      document.getElementById('btn-zoom-out').addEventListener('click', () => {
+        const dir = new THREE.Vector3().subVectors(camera.position, controls.target).multiplyScalar(1.25);
+        if (dir.length() < 28) camera.position.copy(controls.target).add(dir);
+      });
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        setCameraPreset('overview');
+        document.getElementById('detail-card').classList.add('hidden');
+      });
+      document.getElementById('btn-focus-soccer').addEventListener('click', () => selectFacility('arena'));
+      document.getElementById('btn-live-score').addEventListener('click', () => selectFacility('arena'));
+      document.getElementById('btn-close-detail').addEventListener('click', () => {
+        document.getElementById('detail-card').classList.add('hidden');
+      });
+
+      // 우측 패널 접기/펼치기 (모바일 기본 접힘 처리)
+      const sidebar = document.getElementById('sidebar-drawer');
+      if (window.innerWidth < 640) {
+        sidebar.classList.add('translate-x-[115%]', 'opacity-0', 'pointer-events-none');
+      }
+      document.getElementById('btn-toggle-sidebar').addEventListener('click', () => {
+        const isHidden = sidebar.classList.contains('translate-x-[115%]');
+        if (isHidden) {
+          sidebar.classList.remove('translate-x-[115%]', 'opacity-0', 'pointer-events-none');
+        } else {
+          sidebar.classList.add('translate-x-[115%]', 'opacity-0', 'pointer-events-none');
+        }
+      });
+    }
+
+    // 3D 오브젝트 직접 클릭 레이캐스팅
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+
+    function onCanvasClick(e) {
+      downPos = { x: e.clientX, y: e.clientY };
+      const onUp = upEvent => {
+        window.removeEventListener('pointerup', onUp);
+        const dist = Math.hypot(upEvent.clientX - downPos.x, upEvent.clientY - downPos.y);
+        if (dist > 6) return; // 드래그 회전 시 클릭 무시
+
+        pointer.x = (upEvent.clientX / window.innerWidth) * 2 - 1;
+        pointer.y = -(upEvent.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+
+        const hits = raycaster.intersectObjects(interactiveObjects, false);
+        if (hits.length > 0 && hits[0].object.userData.facilityId) {
+          selectFacility(hits[0].object.userData.facilityId);
+        }
+      };
+      window.addEventListener('pointerup', onUp);
+    }
+
+    // 3D 좌표를 2D 화면 좌표로 투영하여 이름표 위치 동기화
+    function updateLabelsPosition() {
+      if (!showLabels) return;
+      const tempV = new THREE.Vector3();
+      for (const id in labelElements) {
+        const { el, pos } = labelElements[id];
+        tempV.copy(pos);
+        tempV.project(camera);
+
+        // 카메라 뒤쪽이면 숨김
+        if (tempV.z > 1) {
+          el.style.opacity = '0';
+          el.style.pointerEvents = 'none';
+          continue;
+        }
+        const x = (tempV.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-(tempV.y * 0.5) + 0.5) * window.innerHeight;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.opacity = '1';
+        el.style.pointerEvents = 'auto';
+      }
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // 메인 애니메이션 루프
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+
+      // 1. 카메라 부드러운 트위닝 보간
+      if (camAnim.active) {
+        camAnim.progress += dt / camAnim.duration;
+        const t = Math.min(1, camAnim.progress);
+        const ease = 1 - Math.pow(1 - t, 3); // cubic ease-out
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        if (t >= 1) camAnim.active = false;
+      }
+
+      // 2. 수업 모드 전환 시 책상 위치/각도 부드러운 보간
+      const lerpFactor = Math.min(1, dt * 5.5);
+      deskTargets.forEach(item => {
+        item.mesh.position.lerp(item.targetPos, lerpFactor);
+        let diffRot = item.targetRot - item.mesh.rotation.y;
+        while (diffRot > Math.PI) diffRot -= Math.PI * 2;
+        while (diffRot < -Math.PI) diffRot += Math.PI * 2;
+        item.mesh.rotation.y += diffRot * lerpFactor;
+      });
+
+      // 3. 햄스터 로봇 축구 경기 업데이트
+      updateHamsterSoccer(dt);
+
+      controls.update();
+      updateLabelsPosition();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      initScene();
+      animate();
+    };
+  </script>
+</body>
+</html>
