@@ -101,6 +101,16 @@
     body.night-mode .bg-slate-100 { background-color: rgba(30, 41, 59, 0.85); }
     body.night-mode .bg-white { background-color: rgba(30, 41, 59, 0.9); }
     body.night-mode .border-slate-200 { border-color: rgba(71, 85, 105, 0.6); }
+
+    @keyframes goalPop {
+      0% { transform: translate(-50%, -40%) scale(0.7); opacity: 0; }
+      20% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+      80% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -60%) scale(0.95); opacity: 0; }
+    }
+    .goal-banner {
+      animation: goalPop 1.6s ease forwards;
+    }
   </style>
 </head>
 <body>
@@ -110,6 +120,13 @@
   <!-- 3D 공간 이름표 레이어 -->
   <div id="labels-layer"></div>
 
+  <!-- 득점 알림 배너 -->
+  <div id="goal-toast" class="fixed top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 pointer-events-none hidden">
+    <div id="goal-toast-text" class="px-6 py-2.5 rounded-full bg-slate-900/90 text-white font-extrabold text-base shadow-2xl border border-yellow-400">
+      ⚽ GOAL!
+    </div>
+  </div>
+
   <!-- 좌측 상단 타이틀 및 현황 카드 -->
   <div class="fixed top-4 left-4 z-20 max-w-sm glass-panel rounded-2xl p-4 transition-all">
     <div class="flex items-center gap-2 text-xs font-semibold text-blue-600 mb-1">
@@ -118,7 +135,7 @@
     </div>
     <div class="flex items-center justify-between gap-3">
       <h1 class="text-xl font-extrabold text-slate-800 tracking-tight">신나는 AI 교실 <span class="text-blue-600">3D</span></h1>
-      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-white">v2.7</span>
+      <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-white">v2.8</span>
     </div>
     <p class="text-xs text-slate-500 mt-1">실측 평면·입면 도면(17.55 × 9.85m) 기반 인터랙티브 모델</p>
 
@@ -209,7 +226,7 @@
         <button data-view="lego" onclick="setCameraView('lego')" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-left">레고 스파이크 구역</button>
         <button data-view="rear" onclick="setCameraView('rear')" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-left">후면 (로봇 경기장)</button>
         <button data-view="front" onclick="setCameraView('front')" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-left">전면 (86" 전자칠판)</button>
-        <button data-view="corridor" onclick="setCameraView('corridor')" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-left">입구 · 놀이구역</button>
+        <button data-view="corridor" onclick="setCameraView('corridor')" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 text-left">입구 · 푹신매트 구역</button>
       </div>
     </div>
 
@@ -288,11 +305,11 @@
         </div>
         <div class="p-2 rounded-xl bg-slate-100">
           <div class="text-[10px] text-slate-500">학습 좌석</div>
-          <div class="text-xs font-extrabold text-slate-800 mt-0.5">24석 + 마루</div>
+          <div class="text-xs font-extrabold text-slate-800 mt-0.5">24석 + 매트</div>
         </div>
       </div>
       <p class="text-[10.5px] text-slate-500 leading-relaxed mt-2.5">
-        제공된 건축 평면도·입면도·3D 시안(IDÉE DESIGN BUILD)을 토대로 제작되었습니다. 1구역(로봇 경기장 3.44×6.35m), 2구역(학습 및 활동공간), 3구역(체험 및 놀이 활동구역 · 레고 스파이크 프라임 실습)으로 구성됩니다.
+        제공된 건축 평면도·입면도·3D 시안(IDÉE DESIGN BUILD)을 토대로 제작되었습니다. 1구역(로봇 경기장 3.44×6.35m), 2구역(학습 및 활동공간), 3구역(체험 및 놀이 활동구역 · 푹신한 안전 매트 & 레고 스파이크 프라임 실습)으로 구성됩니다.
       </p>
     </div>
   </aside>
@@ -318,12 +335,12 @@
         labelPos: new THREE.Vector3(-4.2, 1.35, 3.55),
         camPos: new THREE.Vector3(-1.8, 3.6, 7.6),
         targetPos: new THREE.Vector3(-4.2, 0.4, 3.55),
-        desc: '체험 및 놀이 활동구역의 좌측 마루 공간에서 학생들이 둘러앉아 레고 스파이크 프라임(LEGO Education SPIKE Prime) 5×5 LED 매트릭스 허브와 컬러·거리 센서를 결합한 자율주행 로봇을 조립하고 트랙 주행 테스트를 진행합니다.',
+        desc: '체험 및 놀이 활동구역의 좌측 푹신한 안전 매트 공간에서 학생들이 둘러앉아 레고 스파이크 프라임(LEGO Education SPIKE Prime) 5×5 LED 매트릭스 허브와 컬러·거리 센서를 결합한 자율주행 로봇을 조립하고 트랙 주행 테스트를 진행합니다.',
         specs: [
           { k: '교구 사양', v: 'LEGO SPIKE Prime 세트' },
           { k: '활동 인원', v: '2개 모둠 (학생 5명 실습)' },
           { k: '주요 활동', v: '블록·파이썬 코딩 및 센서 주행' },
-          { k: '바닥 마감', v: '기존 온돌 마루 존치 구역' }
+          { k: '바닥 마감', v: '푹신한 EVA 안전 쿠션 매트' }
         ]
       },
       {
@@ -332,13 +349,13 @@
         zone: '01 · 로봇축구경기장',
         category: 'arena',
         labelPos: new THREE.Vector3(-6.8, 1.55, -1.35),
-        camPos: new THREE.Vector3(-2.6, 4.4, 2.6),
-        targetPos: new THREE.Vector3(-6.8, 0.3, -1.35),
-        desc: '교실 뒤편(좌측) 3,440×6,350mm 규모의 전용 로봇 경기장입니다. 주변을 감싸는 640mm 높이의 다크그레이 쿠션 좌석 위에서 학생들이 관전하며, 레드·블루 팀 햄스터 로봇 6대가 실시간으로 축구 경기를 펼칩니다.',
+        camPos: new THREE.Vector3(-2.4, 4.5, 2.5),
+        targetPos: new THREE.Vector3(-6.8, 0.25, -1.35),
+        desc: '교실 뒤편(좌측) 3,440×6,350mm 규격의 전용 로봇 경기장입니다. 사방을 감싸는 640mm 높이의 다크그레이 쿠션 벤치 안쪽 피치에서 레드·블루 팀 햄스터 로봇 6대가 실시간으로 패스·드리블·슈팅하며 박진감 넘치는 축구 경기를 펼칩니다.',
         specs: [
-          { k: '경기장 규격', v: '3,440 × 6,350 mm' },
+          { k: '경기장 규격', v: '3,440 × 6,350 mm (내측 정렬)' },
           { k: '관람 좌석', v: '주변 일체형 쿠션 벤치 (H 640)' },
-          { k: '바닥 마감', v: '기존 마루 위 에폭시 마감' },
+          { k: '바닥 마감', v: '에폭시 피치 + 디지털 경기장 라인' },
           { k: '경기 운영', v: '햄스터 로봇 3 vs 3 실시간 매치' }
         ]
       },
@@ -408,16 +425,16 @@
       },
       {
         id: 'playzone',
-        name: '체험 · 놀이 활동구역 (마루)',
+        name: '체험 · 놀이 활동구역 (푹신매트)',
         zone: '03 · 체험 및 놀이 활동구역',
         category: 'play',
         labelPos: new THREE.Vector3(0.4, 1.15, 3.55),
         camPos: new THREE.Vector3(0.4, 4.4, 7.8),
         targetPos: new THREE.Vector3(0.4, 0.3, 3.55),
-        desc: '신발을 벗고 올라가는 2,700mm 폭의 기존 마루 바닥 존치 구역입니다. 복도 벽면 하단에는 기존 벽쿠션(네이비 패브릭 천갈이)을 재사용해 안전하고 자유로운 놀이·코딩 활동을 지원합니다.',
+        desc: '신발을 벗고 올라가는 2,700mm 폭의 체험 및 놀이 활동구역입니다. 바닥 전체에 도톰하고 충격 흡수가 뛰어난 푹신한 EVA 안전 쿠션 매트를 시공하고, 복도 벽면 하단에는 네이비 패브릭 벽쿠션을 설치해 안전하게 앉아 로봇을 조립·조종할 수 있습니다.',
         specs: [
           { k: '구역 폭', v: '2,700 mm (전체 길이 17,550 mm)' },
-          { k: '바닥 마감', v: '기존 원목 마루 바닥 존치 활용' },
+          { k: '바닥 마감', v: '고밀도 푹신한 EVA 쿠션 안전 매트' },
           { k: '안전 벽면', v: '기존 벽쿠션 천갈이 재사용 (H 1,140)' },
           { k: '신발장', v: '1,000 × 310 × 1,000 mm (우측 입구)' }
         ]
@@ -435,7 +452,7 @@
           { k: '출입문 규격', v: '2,150 × 2,200 mm 양개 유리도어' },
           { k: '상부 목공월', v: '네이비 도장 + T5 간접조명 채널사인' },
           { k: '연계 가구', v: '입구 내측 신발장 (1,000×310×1,000)' },
-          { k: '동선 분리', v: '신발장 경계로 마루 구역 자연 연결' }
+          { k: '동선 분리', v: '신발장 경계로 푹신매트 구역 연결' }
         ]
       }
     ];
@@ -513,25 +530,46 @@
       return tex;
     }
 
-    // (1) 원목 마루 텍스처 (체험 및 놀이 활동구역)
-    const woodFloorTex = createCanvasTexture(512, 512, (ctx, w, h) => {
-      ctx.fillStyle = '#d8b48a';
-      ctx.fillRect(0, 0, w, h);
-      const rows = 16;
-      const rh = h / rows;
-      for (let r = 0; r < rows; r++) {
-        const shade = (r % 3 === 0) ? '#cfa678' : (r % 2 === 0 ? '#dec09b' : '#d5ae80');
-        ctx.fillStyle = shade;
-        ctx.fillRect(0, r * rh, w, rh - 1.5);
-        ctx.fillStyle = 'rgba(120, 72, 32, 0.16)';
-        ctx.fillRect(0, (r + 1) * rh - 1.5, w, 1.5);
-        const offset = (r % 2) * (w / 2);
-        ctx.fillRect(offset, r * rh, 1.5, rh);
+    // (1) 푹신한 EVA 쿠션 안전 매트 텍스처 (체험 및 놀이 활동구역)
+    const softMatTex = createCanvasTexture(512, 512, (ctx, w, h) => {
+      const tileSize = w / 2;
+      const colors = ['#dce7f7', '#e6eef9'];
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          const x = c * tileSize;
+          const y = r * tileSize;
+          ctx.fillStyle = colors[(r + c) % 2];
+          ctx.fillRect(x, y, tileSize, tileSize);
+
+          // 푹신한 엠보싱 쿠션 베벨 하이라이트 & 그림자
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.fillRect(x + 4, y + 4, tileSize - 8, 5);
+          ctx.fillRect(x + 4, y + 4, 5, tileSize - 8);
+
+          ctx.fillStyle = 'rgba(100, 116, 139, 0.14)';
+          ctx.fillRect(x + 4, y + tileSize - 9, tileSize - 8, 5);
+          ctx.fillRect(x + tileSize - 9, y + 4, 5, tileSize - 8);
+
+          // 매트 이음새 라인
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x + 1.5, y + 1.5, tileSize - 3, tileSize - 3);
+
+          // 미세 논슬립 도트 패턴
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.18)';
+          for (let dy = 24; dy < tileSize - 16; dy += 24) {
+            for (let dx = 24; dx < tileSize - 16; dx += 24) {
+              ctx.beginPath();
+              ctx.arc(x + dx, y + dy, 1.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
       }
     });
-    woodFloorTex.wrapS = THREE.RepeatWrapping;
-    woodFloorTex.wrapT = THREE.RepeatWrapping;
-    woodFloorTex.repeat.set(8, 2);
+    softMatTex.wrapS = THREE.RepeatWrapping;
+    softMatTex.wrapT = THREE.RepeatWrapping;
+    softMatTex.repeat.set(9, 2);
 
     // (2) 학습구역 에폭시/콘크리트 텍스처
     const epoxyFloorTex = createCanvasTexture(512, 512, (ctx, w, h) => {
@@ -551,25 +589,32 @@
     epoxyFloorTex.wrapT = THREE.RepeatWrapping;
     epoxyFloorTex.repeat.set(7, 4);
 
-    // (3) 로봇 축구 경기장 피치 텍스처
-    const arenaPitchTex = createCanvasTexture(1024, 512, (ctx, w, h) => {
-      ctx.fillStyle = '#e2e8f0';
+    // (3) 로봇 축구 경기장 피치 텍스처 (세로 비율 512 x 1024 — 회전 없이 arenaW x arenaD와 정확히 일치)
+    const arenaPitchTex = createCanvasTexture(512, 1024, (ctx, w, h) => {
+      // 경기장 바닥 기본 색상
+      ctx.fillStyle = '#e8eef6';
       ctx.fillRect(0, 0, w, h);
-      for (let i = 0; i < 10; i++) {
-        ctx.fillStyle = i % 2 === 0 ? '#e8eef5' : '#dde5ef';
-        ctx.fillRect((w / 10) * i, 0, w / 10, h);
-      }
-      ctx.strokeStyle = '#3b82f6';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(24, 24, w - 48, h - 48);
 
+      // 가로 잔디/타일 스트라이프
+      const stripes = 12;
+      for (let i = 0; i < stripes; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#edf2f9' : '#e1e9f4';
+        ctx.fillRect(0, (h / stripes) * i, w, h / stripes);
+      }
+
+      // 외곽 터치라인
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(20, 20, w - 40, h - 40);
+
+      // 중앙 하프라인 & 센터 서클
       ctx.beginPath();
-      ctx.moveTo(w / 2, 24);
-      ctx.lineTo(w / 2, h - 24);
+      ctx.moveTo(20, h / 2);
+      ctx.lineTo(w - 20, h / 2);
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(w / 2, h / 2, 72, 0, Math.PI * 2);
+      ctx.arc(w / 2, h / 2, 74, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = '#2563eb';
@@ -577,15 +622,23 @@
       ctx.arc(w / 2, h / 2, 10, 0, Math.PI * 2);
       ctx.fill();
 
+      // 상단 레드팀 페널티 박스 (Z-)
       ctx.strokeStyle = '#ef4444';
-      ctx.strokeRect(24, h / 2 - 110, 95, 220);
-      ctx.strokeStyle = '#2563eb';
-      ctx.strokeRect(w - 119, h / 2 - 110, 95, 220);
+      ctx.lineWidth = 7;
+      ctx.strokeRect(w / 2 - 125, 20, 250, 105);
+      ctx.strokeRect(w / 2 - 70, 20, 140, 48);
 
-      ctx.fillStyle = 'rgba(30, 58, 138, 0.16)';
-      ctx.font = 'bold 34px sans-serif';
+      // 하단 블루팀 페널티 박스 (Z+)
+      ctx.strokeStyle = '#2563eb';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(w / 2 - 125, h - 125, 250, 105);
+      ctx.strokeRect(w / 2 - 70, h - 68, 140, 48);
+
+      // 중앙 워터마크 텍스트
+      ctx.fillStyle = 'rgba(30, 58, 138, 0.14)';
+      ctx.font = 'bold 26px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('AI ROBOT SOCCER ARENA', w / 2, h - 46);
+      ctx.fillText('HAMSTER ROBOT ARENA', w / 2, h / 2 - 96);
     });
 
     // (4) 후면(로봇경기장 뒤) AI 벽면 그래픽 텍스처
@@ -729,13 +782,11 @@
     const spikeLaptopTex = createCanvasTexture(512, 320, (ctx, w, h) => {
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(0, 0, w, h);
-      // 상단 노란색 SPIKE 바
       ctx.fillStyle = '#facc15';
       ctx.fillRect(0, 0, w, 34);
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 18px sans-serif';
       ctx.fillText('LEGO® Education SPIKE™ Prime - Word Blocks', 16, 23);
-      // 블록 코딩 UI 모사
       const blocks = [
         { y: 55, c: '#f59e0b', w: 220, t: 'when program starts' },
         { y: 92, c: '#ec4899', w: 260, t: 'set movement motors to C + D' },
@@ -752,7 +803,6 @@
         ctx.font = 'bold 13px sans-serif';
         ctx.fillText(b.t, 36, b.y + 19);
       });
-      // 우측 허브 상태창
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(330, 55, 160, 230);
       ctx.strokeStyle = '#facc15';
@@ -771,7 +821,7 @@
     const matLightGray = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
     const matDarkCushion = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
     const matNavyCushion = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.85 });
-    const matWood = new THREE.MeshStandardMaterial({ map: woodFloorTex, roughness: 0.62 });
+    const matSoftCushionFloor = new THREE.MeshStandardMaterial({ map: softMatTex, roughness: 0.78 });
     const matEpoxy = new THREE.MeshStandardMaterial({ map: epoxyFloorTex, roughness: 0.5 });
     const matGlass = new THREE.MeshPhysicalMaterial({
       color: 0xdbeafe,
@@ -794,16 +844,20 @@
     mainFloor.receiveShadow = true;
     roomGroup.add(mainFloor);
 
-    // 바닥 2: 하단(복도쪽) 체험 및 놀이 활동구역 원목 마루 바닥 (Z: +2.225 ~ +4.925, 깊이 2.70m)
-    const playFloor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.14, PLAY_ZONE_D), matWood);
-    playFloor.position.set(0, -0.05, 4.925 - PLAY_ZONE_D / 2);
+    // 바닥 2: 하단(복도쪽) 체험 및 놀이 활동구역 — 도톰하고 푹신한 EVA 안전 쿠션 매트 (두께 50mm)
+    const playFloor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.17, PLAY_ZONE_D), matSoftCushionFloor);
+    playFloor.position.set(0, -0.035, 4.925 - PLAY_ZONE_D / 2);
     playFloor.receiveShadow = true;
     roomGroup.add(playFloor);
 
-    // 경계 목재 문턱 몰딩
-    const threshold = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.03, 0.08), new THREE.MeshStandardMaterial({ color: 0x92400e }));
-    threshold.position.set(0, 0.015, 2.225);
-    roomGroup.add(threshold);
+    // 매트 경계 푹신한 라운드 안전 몰딩 (파스텔 네이비 엣지)
+    const matEdgeStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(ROOM_W, 0.045, 0.09),
+      new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 })
+    );
+    matEdgeStrip.position.set(0, 0.022, 2.225);
+    matEdgeStrip.receiveShadow = true;
+    roomGroup.add(matEdgeStrip);
 
     // -------------------------------------------------------------------------
     // 좌측(후면) 벽면: X = -8.775 (로봇 경기장 뒤 AI 벽면 시안)
@@ -819,7 +873,7 @@
     rearWall.receiveShadow = true;
     roomGroup.add(rearWall);
 
-    // 기존 소화전 (X = -8.75, Z = 3.15 체험구역 좌측 벽면)
+    // 기존 소화전 (X = -8.75, Z = 3.25 체험구역 좌측 벽면)
     const fireHydrant = new THREE.Group();
     const fhBox = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 0.68), matMetal);
     fhBox.position.set(-ROOM_W / 2 + 0.04, 0.85, 3.25);
@@ -962,11 +1016,11 @@
     roomGroup.add(southLowWall);
 
     const wallCushion = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.65, 0.08), matNavyCushion);
-    wallCushion.position.set(-2.1, 0.35, ROOM_D / 2 - 0.04);
+    wallCushion.position.set(-2.1, 0.37, ROOM_D / 2 - 0.04);
     roomGroup.add(wallCushion);
 
     const shoeRack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.00, 1.00), matWallWhite);
-    shoeRack.position.set(4.85, 0.50, 4.35);
+    shoeRack.position.set(4.85, 0.54, 4.35);
     shoeRack.castShadow = true;
     shoeRack.receiveShadow = true;
     roomGroup.add(shoeRack);
@@ -1061,21 +1115,25 @@
     // =========================================================================
     // 7. 1구역: 로봇 경기장 (3,440 x 6,350mm) & 햄스터 로봇 축구 시뮬레이션
     // =========================================================================
-    const arenaCenterX = -8.775 + 0.35 + 3.44 / 2;
-    const arenaCenterZ = -4.925 + 0.38 + 6.35 / 2;
+    const arenaCenterX = -8.775 + 0.15 + 3.44 / 2; // -6.905 (후면 벽면과 밀착)
+    const arenaCenterZ = -4.925 + 0.22 + 6.35 / 2; // -1.530 (창가 벽면과 밀착)
     const arenaW = 3.44;
     const arenaD = 6.35;
 
     const arenaGroup = new THREE.Group();
     scene.add(arenaGroup);
 
-    const benchH = 0.58;
+    // 경기장 주변 쿠션 좌석 (높이 640mm: 하부 560mm + 쿠션 80mm)
+    const benchH = 0.56;
     const cushionH = 0.08;
     const benchThick = 0.42;
 
     const benchSpecs = [
+      // 우측(학습공간쪽) 세로 쿠션 벤치
       { w: benchThick, d: arenaD + benchThick * 2, x: arenaCenterX + arenaW / 2 + benchThick / 2, z: arenaCenterZ },
-      { w: arenaW + benchThick * 2, d: benchThick, x: arenaCenterX, z: arenaCenterZ - arenaD / 2 - benchThick / 2 },
+      // 상단(창가쪽) 가로 쿠션 벤치
+      { w: arenaW + benchThick, d: benchThick, x: arenaCenterX - benchThick / 2 + 0.21, z: arenaCenterZ - arenaD / 2 - benchThick / 2 },
+      // 하단(체험구역쪽) 가로 쿠션 벤치 (좌측 진입 계단 0.85m 확보)
       { w: arenaW - 0.85, d: benchThick, x: arenaCenterX + 0.425, z: arenaCenterZ + arenaD / 2 + benchThick / 2 }
     ];
 
@@ -1092,26 +1150,45 @@
       arenaGroup.add(pad);
     });
 
-    const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.35), matLightGray);
-    step1.position.set(arenaCenterX - arenaW / 2 + 0.42, 0.08, arenaCenterZ + arenaD / 2 + 0.25);
+    // 경기장 좌측 하단 진입 계단
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.16, 0.40), matLightGray);
+    step1.position.set(arenaCenterX - arenaW / 2 + 0.425, 0.08, arenaCenterZ + arenaD / 2 + 0.21);
     arenaGroup.add(step1);
 
+    // 경기장 내부 피치 바닥 (회전 없이 가로 arenaW, 세로 arenaD 그대로 적용하여 경계 완벽 일치)
+    const pitchW = arenaW - 0.06;
+    const pitchD = arenaD - 0.06;
     const pitchPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(arenaW - 0.12, arenaD - 0.12),
-      new THREE.MeshStandardMaterial({ map: arenaPitchTex, roughness: 0.45 })
+      new THREE.PlaneGeometry(pitchW, pitchD),
+      new THREE.MeshStandardMaterial({ map: arenaPitchTex, roughness: 0.42 })
     );
     pitchPlane.rotation.x = -Math.PI / 2;
-    pitchPlane.rotation.z = Math.PI / 2;
-    pitchPlane.position.set(arenaCenterX, 0.015, arenaCenterZ);
+    pitchPlane.position.set(arenaCenterX, 0.012, arenaCenterZ);
     pitchPlane.receiveShadow = true;
     arenaGroup.add(pitchPlane);
 
-    function createGoalPost(zPos, colorHex) {
+    // 경기장 내측 낮은 아크릴/범퍼 가드레일 (로봇과 공이 경기장 밖으로 절대 나가지 않도록 물리 경계 시각화)
+    const guardMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.35 });
+    const guardH = 0.09;
+    const guards = [
+      { w: 0.04, d: pitchD, x: arenaCenterX - pitchW / 2 + 0.02, z: arenaCenterZ },
+      { w: 0.04, d: pitchD, x: arenaCenterX + pitchW / 2 - 0.02, z: arenaCenterZ },
+      { w: pitchW, d: 0.04, x: arenaCenterX, z: arenaCenterZ - pitchD / 2 + 0.02 },
+      { w: pitchW, d: 0.04, x: arenaCenterX, z: arenaCenterZ + pitchD / 2 - 0.02 }
+    ];
+    guards.forEach(gd => {
+      const gMesh = new THREE.Mesh(new THREE.BoxGeometry(gd.w, guardH, gd.d), guardMat);
+      gMesh.position.set(gd.x, guardH / 2 + 0.01, gd.z);
+      arenaGroup.add(gMesh);
+    });
+
+    // 양쪽 미니 축구 골대 (피치 내측 끝단에 정확히 배치)
+    function createGoalPost(zPos, colorHex, isSouth) {
       const g = new THREE.Group();
-      const gMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.4, roughness: 0.3 });
-      const goalW = 1.05;
+      const gMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.35, roughness: 0.3 });
+      const goalW = 1.12;
       const goalH = 0.28;
-      const goalD = 0.24;
+      const goalD = 0.22;
 
       const leftP = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, goalH, 12), gMat);
       leftP.position.set(-goalW / 2, goalH / 2, 0);
@@ -1123,35 +1200,49 @@
 
       const net = new THREE.Mesh(
         new THREE.BoxGeometry(goalW, goalH, goalD),
-        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.18, wireframe: true })
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.22, wireframe: true })
       );
-      net.position.set(0, goalH / 2, zPos > arenaCenterZ ? goalD / 2 : -goalD / 2);
+      net.position.set(0, goalH / 2, isSouth ? goalD / 2 : -goalD / 2);
 
       g.add(leftP, rightP, topB, net);
       g.position.set(arenaCenterX, 0.015, zPos);
       arenaGroup.add(g);
     }
-    createGoalPost(arenaCenterZ - arenaD / 2 + 0.22, 0xef4444);
-    createGoalPost(arenaCenterZ + arenaD / 2 - 0.22, 0x2563eb);
+    const northGoalZ = arenaCenterZ - pitchD / 2 + 0.26;
+    const southGoalZ = arenaCenterZ + pitchD / 2 - 0.26;
+    createGoalPost(northGoalZ, 0xef4444, false); // 상단 레드팀 골대
+    createGoalPost(southGoalZ, 0x2563eb, true);  // 하단 블루팀 골대
 
-    // 햄스터 로봇 6대 & 축구공
+    // 햄스터 로봇 6대 (각 팀: 0=골키퍼/수비, 1=중앙 스트라이커, 2=윙 공격수)
     const hamsterBots = [];
     function createHamsterRobot(team, idx) {
       const bot = new THREE.Group();
       const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.20), bodyMat);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, 0.20), bodyMat);
       body.position.y = 0.065;
       body.castShadow = true;
       bot.add(body);
 
       const bumperColor = team === 'red' ? 0xef4444 : 0x2563eb;
       const bumper = new THREE.Mesh(
-        new THREE.BoxGeometry(0.19, 0.04, 0.21),
+        new THREE.BoxGeometry(0.195, 0.042, 0.215),
         new THREE.MeshStandardMaterial({ color: bumperColor, roughness: 0.3 })
       );
-      bumper.position.y = 0.04;
+      bumper.position.y = 0.038;
       bot.add(bumper);
 
+      // 양쪽 바퀴
+      [-0.095, 0.095].forEach(wx => {
+        const wheel = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.032, 0.032, 0.018, 14),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b })
+        );
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, 0.032, 0);
+        bot.add(wheel);
+      });
+
+      // LED 센서 눈 2개
       [-0.045, 0.045].forEach(dx => {
         const eye = new THREE.Mesh(
           new THREE.SphereGeometry(0.016, 10, 10),
@@ -1161,58 +1252,79 @@
         bot.add(eye);
       });
 
+      // 귀여운 햄스터 귀 + 번호표 LED
       const earMat = new THREE.MeshStandardMaterial({ color: bumperColor });
       [-0.06, 0.06].forEach(dx => {
         const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 12), earMat);
         ear.rotation.x = Math.PI / 2;
-        ear.position.set(dx, 0.125, 0.04);
+        ear.position.set(dx, 0.122, 0.04);
         bot.add(ear);
       });
 
-      const startZ = arenaCenterZ + (team === 'red' ? -1.2 : 1.2);
-      const startX = arenaCenterX + (idx - 1) * 0.85;
+      const roleOffsetsZ = team === 'red' ? [-2.35, -0.75, -1.35] : [2.35, 0.75, 1.35];
+      const roleOffsetsX = [0, -0.45, 0.55];
+      const startX = arenaCenterX + roleOffsetsX[idx];
+      const startZ = arenaCenterZ + roleOffsetsZ[idx];
       bot.position.set(startX, 0.015, startZ);
       arenaGroup.add(bot);
 
       hamsterBots.push({
         mesh: bot,
         team,
-        role: idx,
+        role: idx, // 0: 수비/골키퍼, 1: 스트라이커, 2: 윙어
         homeX: startX,
         homeZ: startZ,
-        vx: 0,
-        vz: 0
+        kickCooldown: 0
       });
     }
     [0, 1, 2].forEach(i => createHamsterRobot('red', i));
     [0, 1, 2].forEach(i => createHamsterRobot('blue', i));
 
+    // 축구공 & 슈팅 잔상 링
     const soccerBall = new THREE.Mesh(
       new THREE.SphereGeometry(0.075, 18, 18),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.25, roughness: 0.3 })
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xeab308, emissiveIntensity: 0.3, roughness: 0.25 })
     );
     soccerBall.position.set(arenaCenterX, 0.09, arenaCenterZ);
     soccerBall.castShadow = true;
     arenaGroup.add(soccerBall);
 
+    const ballShadowRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.13, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+    );
+    ballShadowRing.rotation.x = -Math.PI / 2;
+    ballShadowRing.position.set(arenaCenterX, 0.016, arenaCenterZ);
+    arenaGroup.add(ballShadowRing);
+
     const ballState = {
       x: arenaCenterX,
       z: arenaCenterZ,
-      vx: 0.85,
-      vz: 1.15,
+      vx: 0.95,
+      vz: 1.35,
       scoreRed: 0,
       scoreBlue: 0
     };
 
+    function showGoalBanner(teamName, colorClass) {
+      const toast = document.getElementById('goal-toast');
+      const text = document.getElementById('goal-toast-text');
+      text.textContent = `⚽ ${teamName} 득점! (${ballState.scoreRed} : ${ballState.scoreBlue})`;
+      text.className = `px-6 py-2.5 rounded-full text-white font-extrabold text-sm shadow-2xl border-2 border-yellow-300 goal-banner ${colorClass}`;
+      toast.classList.remove('hidden');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.add('hidden'), 1550);
+    }
+
     // =========================================================================
-    // 8. 3구역: 체험 및 놀이 활동구역 — 학생들이 레고 스파이크 프라임 가지고 노는 모습
+    // 8. 3구역: 체험 및 놀이 활동구역 — 학생들이 푹신 매트 위에서 레고 스파이크 프라임 실습
     // =========================================================================
     const legoActivityGroup = new THREE.Group();
     scene.add(legoActivityGroup);
 
-    // (1) 레고 스파이크 프라임 전용 실습 매트 (노란색/청록색/마젠타 포인트)
+    // (1) 레고 스파이크 프라임 전용 실습 매트 (푹신 매트 바닥 y=0.05 위에 안착)
     const spikeMatGroup = new THREE.Group();
-    spikeMatGroup.position.set(-4.2, 0.022, 3.55);
+    spikeMatGroup.position.set(-4.2, 0.052, 3.55);
     legoActivityGroup.add(spikeMatGroup);
 
     const matBase = new THREE.Mesh(
@@ -1222,7 +1334,6 @@
     matBase.receiveShadow = true;
     spikeMatGroup.add(matBase);
 
-    // 매트 테두리 라인 (스파이크 프라임 시그니처 옐로우)
     const matBorder = new THREE.Mesh(
       new THREE.BoxGeometry(2.62, 0.010, 1.62),
       new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
@@ -1238,9 +1349,9 @@
     spikeMatGroup.add(trackStraight);
 
     const missionTargets = [
-      { x: -0.75, z: 0.22, c: 0x10b981 }, // 초록 센서 타겟
-      { x: 0.05,  z: 0.22, c: 0xec4899 }, // 마젠타 타겟
-      { x: 0.80,  z: 0.22, c: 0x06b6d4 }  // 시안 타겟
+      { x: -0.75, z: 0.22, c: 0x10b981 },
+      { x: 0.05,  z: 0.22, c: 0xec4899 },
+      { x: 0.80,  z: 0.22, c: 0x06b6d4 }
     ];
     missionTargets.forEach(t => {
       const pad = new THREE.Mesh(
@@ -1262,7 +1373,6 @@
       boxBody.castShadow = true;
       boxGroup.add(boxBody);
 
-      // 내부 테크닉 부품 힌트 (시안/마젠타/화이트 브릭)
       const partColors = [0x06b6d4, 0xec4899, 0xffffff, 0x3b82f6, 0xf97316];
       partColors.forEach((c, idx) => {
         const brick = new THREE.Mesh(
@@ -1273,7 +1383,6 @@
         boxGroup.add(brick);
       });
 
-      // 옆에 놓인 흰색 뚜껑
       const lid = new THREE.Mesh(
         new THREE.BoxGeometry(0.43, 0.02, 0.32),
         new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
@@ -1281,14 +1390,14 @@
       lid.position.set(0.04, 0.01, 0.34);
       boxGroup.add(lid);
 
-      boxGroup.position.set(x, 0.03, z);
+      boxGroup.position.set(x, 0.008, z);
       boxGroup.rotation.y = rotY;
       spikeMatGroup.add(boxGroup);
     }
     createSpikeBox(-0.92, -0.42, 0.18);
     createSpikeBox(0.88, -0.40, -0.22);
 
-    // (3) 코딩용 태블릿/노트북 2대 (SPIKE App 블록 코딩 화면 표시)
+    // (3) 코딩용 태블릿/노트북 2대
     function createCodingLaptop(x, z, rotY) {
       const lap = new THREE.Group();
       const base = new THREE.Mesh(
@@ -1317,7 +1426,7 @@
       screenPivot.add(screenFace);
 
       lap.add(screenPivot);
-      lap.position.set(x, 0.03, z);
+      lap.position.set(x, 0.008, z);
       lap.rotation.y = rotY;
       spikeMatGroup.add(lap);
     }
@@ -1327,7 +1436,6 @@
     // (4) 움직이는 레고 스파이크 프라임(SPIKE Prime) 주행 로봇 2대
     function createSpikePrimeRobot() {
       const bot = new THREE.Group();
-      // 노란색 메인 테크닉 허브 (Yellow Hub)
       const hub = new THREE.Mesh(
         new THREE.BoxGeometry(0.14, 0.065, 0.18),
         new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 })
@@ -1336,7 +1444,6 @@
       hub.castShadow = true;
       bot.add(hub);
 
-      // 상단 흰색 5x5 LED 매트릭스 패널 + 빛나는 픽셀
       const topPlate = new THREE.Mesh(
         new THREE.BoxGeometry(0.125, 0.012, 0.165),
         new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
@@ -1351,7 +1458,6 @@
       ledGlow.position.set(0, 0.119, 0.01);
       bot.add(ledGlow);
 
-      // 대형 휠 2개 (시안 림 + 검정 타이어)
       [-0.088, 0.088].forEach(dx => {
         const tire = new THREE.Mesh(
           new THREE.CylinderGeometry(0.048, 0.048, 0.024, 18),
@@ -1370,7 +1476,6 @@
         bot.add(rim);
       });
 
-      // 전방 초음파 거리 센서 (눈 모양) & 마젠타 범퍼 프레임
       const sensor = new THREE.Mesh(
         new THREE.BoxGeometry(0.10, 0.04, 0.04),
         new THREE.MeshStandardMaterial({ color: 0xf8fafc })
@@ -1399,16 +1504,16 @@
     }
 
     const spikeBot1 = createSpikePrimeRobot();
-    spikeBot1.position.set(-0.65, 0.03, 0.22);
+    spikeBot1.position.set(-0.65, 0.008, 0.22);
     spikeBot1.rotation.y = Math.PI / 2;
     spikeMatGroup.add(spikeBot1);
 
     const spikeBot2 = createSpikePrimeRobot();
-    spikeBot2.position.set(0.45, 0.03, -0.05);
+    spikeBot2.position.set(0.45, 0.008, -0.05);
     spikeBot2.rotation.y = -0.5;
     spikeMatGroup.add(spikeBot2);
 
-    // (5) 마루 바닥에 앉아서 레고 로봇을 조립·조종하는 초등학생 캐릭터 5명
+    // (5) 푹신한 매트 위에 앉아 레고 로봇을 조립·조종하는 학생 캐릭터 5명
     const animatedStudents = [];
     function createSittingStudent(options) {
       const { x, z, rotY, shirtColor, pantsColor, hairColor, phase } = options;
@@ -1420,7 +1525,6 @@
       const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.85 });
       const sockMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 });
 
-      // 앉은 엉덩이 & 양반다리/무릎 세운 다리
       const hip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.10, 0.22), pantsMat);
       hip.position.y = 0.05;
       hip.castShadow = true;
@@ -1439,7 +1543,6 @@
         student.add(sock);
       });
 
-      // 상체 그룹 (살짝 앞으로 숙여 로봇을 만지는 자세)
       const upperBody = new THREE.Group();
       upperBody.position.set(0, 0.10, 0);
       upperBody.rotation.x = 0.22;
@@ -1449,7 +1552,6 @@
       torso.castShadow = true;
       upperBody.add(torso);
 
-      // 머리 & 머리카락
       const headGroup = new THREE.Group();
       headGroup.position.set(0, 0.43, 0.02);
       headGroup.rotation.x = 0.18;
@@ -1467,7 +1569,6 @@
 
       upperBody.add(headGroup);
 
-      // 양팔 (앞으로 뻗어 레고 브릭 조립 / 태블릿 터치)
       const leftArm = new THREE.Group();
       leftArm.position.set(-0.13, 0.29, 0.02);
       const lArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.26, 10), shirtMat);
@@ -1493,14 +1594,13 @@
       upperBody.add(rightArm);
 
       student.add(upperBody);
-      student.position.set(x, 0.025, z);
+      student.position.set(x, 0.005, z);
       student.rotation.y = rotY;
       spikeMatGroup.add(student);
 
       animatedStudents.push({ student, upperBody, headGroup, leftArm, rightArm, phase });
     }
 
-    // 매트 주변에 둘러앉은 학생 5명 배치
     createSittingStudent({ x: -0.68, z: -0.65, rotY: 0.15,  shirtColor: 0x3b82f6, pantsColor: 0x1e293b, hairColor: 0x1e1b18, phase: 0.0 });
     createSittingStudent({ x: 0.05,  z: -0.68, rotY: -0.05, shirtColor: 0xf97316, pantsColor: 0x334155, hairColor: 0x292524, phase: 1.3 });
     createSittingStudent({ x: 0.72,  z: -0.62, rotY: -0.25, shirtColor: 0x10b981, pantsColor: 0x1e3a8a, hairColor: 0x18181b, phase: 2.5 });
@@ -1725,7 +1825,7 @@
         iso:      { pos: new THREE.Vector3(1.5, 14.8, 16.5), target: new THREE.Vector3(-0.3, 0.5, 0.2) },
         top:      { pos: new THREE.Vector3(0.0, 22.5, 0.01), target: new THREE.Vector3(0.0, 0.0, 0.0) },
         lego:     { pos: new THREE.Vector3(-1.8, 3.6, 7.6),  target: new THREE.Vector3(-4.2, 0.4, 3.55) },
-        rear:     { pos: new THREE.Vector3(-1.2, 4.8, 2.8),  target: new THREE.Vector3(-6.8, 0.6, -1.35) },
+        rear:     { pos: new THREE.Vector3(-2.2, 4.6, 2.6),  target: new THREE.Vector3(-6.8, 0.3, -1.35) },
         front:    { pos: new THREE.Vector3(1.5, 3.5, -0.8),  target: new THREE.Vector3(8.5, 1.3, -1.1) },
         corridor: { pos: new THREE.Vector3(2.5, 5.2, 10.5),  target: new THREE.Vector3(1.2, 0.5, 3.55) }
       };
@@ -1823,105 +1923,158 @@
     }
 
     // =========================================================================
-    // 12. 실시간 애니메이션 루프 (햄스터 로봇 축구 + 레고 스파이크 프라임 실습)
+    // 12. 실시간 애니메이션 루프 (역동적인 햄스터 로봇 축구 + 레고 스파이크 프라임 실습)
     // =========================================================================
     const clock = new THREE.Clock();
 
     function updateSimulations(dt, elapsed) {
-      // --- A. 햄스터 로봇 축구 시뮬레이션 ---
-      const minX = arenaCenterX - arenaW / 2 + 0.28;
-      const maxX = arenaCenterX + arenaW / 2 - 0.28;
-      const minZ = arenaCenterZ - arenaD / 2 + 0.34;
-      const maxZ = arenaCenterZ + arenaD / 2 - 0.34;
+      // --- A. 햄스터 로봇 축구 시뮬레이션 (경기장 가드레일 내측 경계로 완벽 제한) ---
+      const innerHalfW = pitchW / 2 - 0.14;
+      const innerHalfD = pitchD / 2 - 0.14;
+      const minX = arenaCenterX - innerHalfW;
+      const maxX = arenaCenterX + innerHalfW;
+      const minZ = arenaCenterZ - innerHalfD;
+      const maxZ = arenaCenterZ + innerHalfD;
 
       ballState.x += ballState.vx * dt;
       ballState.z += ballState.vz * dt;
-      ballState.vx *= 0.992;
-      ballState.vz *= 0.992;
+      ballState.vx *= 0.991;
+      ballState.vz *= 0.991;
 
-      if (Math.hypot(ballState.vx, ballState.vz) < 0.35) {
-        ballState.vx += (Math.random() - 0.5) * 1.4;
-        ballState.vz += (Math.random() - 0.5) * 1.4;
+      // 공이 느려지면 다시 활기차게 패스 유도
+      if (Math.hypot(ballState.vx, ballState.vz) < 0.45) {
+        ballState.vx += (Math.random() - 0.5) * 1.8;
+        ballState.vz += (Math.random() - 0.5) * 1.8;
       }
 
-      if (ballState.x < minX) { ballState.x = minX; ballState.vx = Math.abs(ballState.vx); }
-      if (ballState.x > maxX) { ballState.x = maxX; ballState.vx = -Math.abs(ballState.vx); }
+      // 좌우 벽면 반사
+      if (ballState.x < minX) { ballState.x = minX; ballState.vx = Math.abs(ballState.vx) * 0.92; }
+      if (ballState.x > maxX) { ballState.x = maxX; ballState.vx = -Math.abs(ballState.vx) * 0.92; }
 
-      if (ballState.z < minZ) {
-        if (Math.abs(ballState.x - arenaCenterX) < 0.50) {
+      // 상단 골대(레드팀 골문) 진입 판정
+      if (ballState.z < northGoalZ + 0.05) {
+        if (Math.abs(ballState.x - arenaCenterX) < 0.52) {
           ballState.scoreBlue++;
           document.getElementById('score-blue').textContent = ballState.scoreBlue;
+          showGoalBanner('블루 팀', 'bg-blue-600/95');
           ballState.x = arenaCenterX;
           ballState.z = arenaCenterZ;
-          ballState.vx = (Math.random() - 0.5) * 1.5;
-          ballState.vz = 1.2;
-        } else {
+          ballState.vx = (Math.random() - 0.5) * 1.6;
+          ballState.vz = 1.45;
+        } else if (ballState.z < minZ) {
           ballState.z = minZ;
-          ballState.vz = Math.abs(ballState.vz);
+          ballState.vz = Math.abs(ballState.vz) * 0.92;
         }
       }
-      if (ballState.z > maxZ) {
-        if (Math.abs(ballState.x - arenaCenterX) < 0.50) {
+
+      // 하단 골대(블루팀 골문) 진입 판정
+      if (ballState.z > southGoalZ - 0.05) {
+        if (Math.abs(ballState.x - arenaCenterX) < 0.52) {
           ballState.scoreRed++;
           document.getElementById('score-red').textContent = ballState.scoreRed;
+          showGoalBanner('레드 팀', 'bg-red-600/95');
           ballState.x = arenaCenterX;
           ballState.z = arenaCenterZ;
-          ballState.vx = (Math.random() - 0.5) * 1.5;
-          ballState.vz = -1.2;
-        } else {
+          ballState.vx = (Math.random() - 0.5) * 1.6;
+          ballState.vz = -1.45;
+        } else if (ballState.z > maxZ) {
           ballState.z = maxZ;
-          ballState.vz = -Math.abs(ballState.vz);
+          ballState.vz = -Math.abs(ballState.vz) * 0.92;
         }
       }
 
       soccerBall.position.set(ballState.x, 0.09, ballState.z);
-      soccerBall.rotation.x += ballState.vz * dt * 6;
-      soccerBall.rotation.z -= ballState.vx * dt * 6;
+      soccerBall.rotation.x += ballState.vz * dt * 7;
+      soccerBall.rotation.z -= ballState.vx * dt * 7;
+      ballShadowRing.position.set(ballState.x, 0.016, ballState.z);
+      ballShadowRing.scale.setScalar(1 + Math.sin(elapsed * 8) * 0.12);
 
-      hamsterBots.forEach(bot => {
+      // 로봇 간 충돌 회피 및 포지션별 역동적 움직임
+      hamsterBots.forEach((bot, i) => {
+        if (bot.kickCooldown > 0) bot.kickCooldown -= dt;
+
         const bx = bot.mesh.position.x;
         const bz = bot.mesh.position.z;
 
-        let tx = bot.homeX + Math.sin(elapsed * 1.5 + bot.role) * 0.4;
-        let tz = bot.homeZ + Math.cos(elapsed * 1.2 + bot.role) * 0.5;
+        let tx = bot.homeX;
+        let tz = bot.homeZ;
+        let moveSpeed = 1.45;
 
-        const distToBall = Math.hypot(ballState.x - bx, ballState.z - bz);
-        if (bot.role === 1 || distToBall < 2.1) {
-          tx = ballState.x;
-          tz = ballState.z;
+        if (bot.role === 0) {
+          // 골키퍼/최후방 수비수: 골대 앞을 좌우로 민첩하게 방어
+          tx = THREE.MathUtils.clamp(ballState.x * 0.7 + arenaCenterX * 0.3, arenaCenterX - 0.72, arenaCenterX + 0.72);
+          tz = bot.homeZ + Math.sin(elapsed * 2.5 + i) * 0.18;
+          moveSpeed = 1.6;
+        } else if (bot.role === 1) {
+          // 중앙 스트라이커: 공 뒤쪽으로 돌아들어 상대 골문을 향해 슈팅 각도 확보
+          const attackDir = bot.team === 'red' ? -0.14 : 0.14;
+          tx = ballState.x + Math.sin(elapsed * 3 + i) * 0.08;
+          tz = ballState.z + attackDir;
+          moveSpeed = 1.75;
+        } else {
+          // 윙 공격수: 측면 공간을 파고들며 패스를 받거나 공이 가까우면 즉시 압박
+          const distToBall = Math.hypot(ballState.x - bx, ballState.z - bz);
+          if (distToBall < 1.9) {
+            tx = ballState.x;
+            tz = ballState.z;
+            moveSpeed = 1.65;
+          } else {
+            tx = arenaCenterX + (bot.team === 'red' ? 0.85 : -0.85) + Math.sin(elapsed * 2.0 + i) * 0.35;
+            tz = ballState.z * 0.55 + bot.homeZ * 0.45;
+          }
         }
 
-        const dx = tx - bx;
-        const dz = tz - bz;
+        // 다른 로봇과 겹치지 않도록 밀어내기 벡터 적용
+        let sepX = 0;
+        let sepZ = 0;
+        hamsterBots.forEach((other, j) => {
+          if (i === j) return;
+          const odx = bx - other.mesh.position.x;
+          const odz = bz - other.mesh.position.z;
+          const odist = Math.hypot(odx, odz);
+          if (odist > 0.001 && odist < 0.34) {
+            sepX += (odx / odist) * (0.34 - odist) * 3.5;
+            sepZ += (odz / odist) * (0.34 - odist) * 3.5;
+          }
+        });
+
+        const dx = (tx - bx) + sepX;
+        const dz = (tz - bz) + sepZ;
         const dist = Math.hypot(dx, dz) || 1;
-        const speed = 1.35;
 
-        bot.mesh.position.x = THREE.MathUtils.clamp(bx + (dx / dist) * speed * dt, minX, maxX);
-        bot.mesh.position.z = THREE.MathUtils.clamp(bz + (dz / dist) * speed * dt, minZ, maxZ);
+        const botMargin = 0.06;
+        bot.mesh.position.x = THREE.MathUtils.clamp(bx + (dx / dist) * moveSpeed * dt, minX + botMargin, maxX - botMargin);
+        bot.mesh.position.z = THREE.MathUtils.clamp(bz + (dz / dist) * moveSpeed * dt, minZ + botMargin, maxZ - botMargin);
 
+        // 주행 방향으로 부드럽게 회전
         const targetAngle = Math.atan2(dx, dz);
         bot.mesh.rotation.y = targetAngle;
 
-        if (distToBall < 0.24) {
-          const kickDirZ = bot.team === 'red' ? 1 : -1;
-          ballState.vx = (ballState.x - bx) * 7.5 + (Math.random() - 0.5) * 0.8;
-          ballState.vz = kickDirZ * (1.8 + Math.random() * 0.9);
+        // 공과 접촉 시 강력한 패스 및 골문 향한 슈팅!
+        const distToBall = Math.hypot(ballState.x - bot.mesh.position.x, ballState.z - bot.mesh.position.z);
+        if (distToBall < 0.23 && bot.kickCooldown <= 0) {
+          bot.kickCooldown = 0.28;
+          const targetGoalZ = bot.team === 'red' ? southGoalZ : northGoalZ;
+          const goalDx = (arenaCenterX + (Math.random() - 0.5) * 0.7) - ballState.x;
+          const goalDz = targetGoalZ - ballState.z;
+          const gLen = Math.hypot(goalDx, goalDz) || 1;
+          const kickPower = 2.4 + Math.random() * 1.1;
+
+          ballState.vx = (goalDx / gLen) * kickPower;
+          ballState.vz = (goalDz / gLen) * kickPower;
         }
       });
 
       // --- B. 레고 스파이크 프라임(SPIKE Prime) 로봇 주행 & 학생 실습 모션 ---
-      // 1) 트랙 위를 왕복 주행하며 컬러 센서를 테스트하는 스파이크 프라임 로봇 1
       const trackX = Math.sin(elapsed * 0.95) * 0.78;
       spikeBot1.position.x = trackX;
       spikeBot1.rotation.y = Math.cos(elapsed * 0.95) >= 0 ? Math.PI / 2 : -Math.PI / 2;
 
-      // 2) 주변을 원형으로 회전 주행하는 스파이크 프라임 로봇 2
       const orbitAngle = elapsed * 0.85;
       spikeBot2.position.x = 0.35 + Math.cos(orbitAngle) * 0.34;
       spikeBot2.position.z = -0.05 + Math.sin(orbitAngle) * 0.24;
       spikeBot2.rotation.y = -orbitAngle;
 
-      // 3) 둘러앉은 학생들의 조립 및 코딩 움직임
       animatedStudents.forEach(s => {
         const t = elapsed * 2.4 + s.phase;
         s.upperBody.rotation.x = 0.22 + Math.sin(t * 0.7) * 0.05;
